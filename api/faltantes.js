@@ -97,7 +97,7 @@ module.exports = async function handler(req, res) {
     }
 
     const usuario = await usuarioLogado(sb, String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
-    if (!usuario) return responder(401, { erro: 'Entre no app de novo (sessão expirada).' });
+    if (!usuario) return responder(401, { erro: 'O servidor não aceitou o seu login (sessão vencida). Clique em Sair e entre de novo.' });
     const nF = nivelDe(usuario, 'faltantes'), nR = nivelDe(usuario, 'responsaveis');
     if (!nF && !nR) return responder(403, { erro: 'Sua conta não tem acesso à aba Faltante Aduana.' });
 
