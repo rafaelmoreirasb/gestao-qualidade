@@ -243,7 +243,7 @@ classificação manual e os responsáveis por ilha também são gravados lá.
 - **Atualiza sozinho quando a planilha recebe dados novos:** depois de importar (relatórios, Inventário, Histórico,
   Direcionamento ou Torre), o Apps Script da Base SSP53 avisa o app (`relAvisarApp`, com a senha `FALTANTES_SEGREDO`); o app
   recalcula os 3 dias mais recentes e a tela aberta confere a cada 1 min se há versão nova e recarrega sozinha (os dados
-  aparecem 1 a 2 min depois da importação). Além disso, recarrega a cada 5 min. O botão **Atualizar agora** relê a planilha.
+  aparecem 1 a 2 min depois da importação). Além disso, recarrega a cada 5 min. (Desde 07/12/2026 não tem mais o botão Atualizar agora: a atualização é só automática.)
 - Para achar um dia, o app lê a coluna de data e depois **só os blocos de linhas daquele dia** (as abas não ficam em ordem
   de data, porque cada importação vai para o fim).
 
