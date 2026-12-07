@@ -46,6 +46,10 @@ const PARTE_DA_FUNCAO = { painelSalvarResponsavel: 'responsaveis', painelVersao:
 const FUNCOES = ['painelListarDias', 'painelVersao', 'painelDadosDoDia', 'painelSalvarClassificacao', 'painelSalvarClassificacaoLote', 'painelResumoPeriodo',
   'painelResponsaveis', 'painelSalvarResponsavel', 'painelPreencherResumo', 'painelCriarAbaRegras',
   'painelArquivoInfo', 'painelArquivoDias', 'painelFotoArquivo'];
+// Planilha de dados nova (07/12/2026): "Projeto_Faltante_Aduana" (Aduana, Conteinerização, Carrinho, Problem Solving).
+// Para voltar a ler tudo da Base SSP53, crie no Vercel a variável FALTANTES_PLANILHA_DADOS com o valor: nao
+const PLANILHA_DADOS = process.env.FALTANTES_PLANILHA_DADOS || '1EBVBzbLFPNnAQoyxMQyCxRBpPWbsKIU-QF9Y5bvFlZc';
+const planilhaDados = () => (/^nao$/i.test(PLANILHA_DADOS) ? null : planilhaGoogle({ id: PLANILHA_DADOS, sa: process.env.GOOGLE_SA_JSON }));
 // Recuperar dias arquivados (FOTO DO DIA, 25/11/2026): só o Administrador
 const SO_ADMIN = ['painelArquivoInfo', 'painelArquivoDias', 'painelFotoArquivo'];
 /** "https://docs.google.com/spreadsheets/d/<ID>/edit…" ou o próprio ID → ID. */
@@ -77,7 +81,7 @@ module.exports = async function handler(req, res) {
       if (!segredoConfere(segredo)) return responder(401, { erro: 'Senha do aviso não confere (FALTANTES_SEGREDO no Vercel e no Apps Script).' });
       const nucleo = criarNucleo({
         planilha: planilhaGoogle({ id: process.env.PLANILHA_ID, sa: process.env.GOOGLE_SA_JSON }),
-        cache: sb.cache, fotos: sb.fotos, regras: regras(), usuario: 'planilha (aviso automático)',
+        cache: sb.cache, fotos: sb.fotos, dadosPlanilha: planilhaDados(), regras: regras(), usuario: 'planilha (aviso automático)',
       });
       const origem = String((req.query && req.query.origem) || '').slice(0, 40);
       return responder(200, { r: await nucleo.prepararRecentes(origem) });
@@ -109,17 +113,21 @@ module.exports = async function handler(req, res) {
       return responder(200, { r: { emailServico: sa.client_email } });
     }
     // planilhas de arquivo (Drive › Faltantes – Arquivo) lidas JUNTO com a Base SSP53
+    // (vários links podem ir no mesmo campo, separados por espaço, vírgula ou linha; campo vazio = só a Base SSP53)
     let extras = null;
-    if (fn === 'painelArquivoDias' || fn === 'painelFotoArquivo') {
+    const recuperar = fn === 'painelArquivoDias' || fn === 'painelFotoArquivo';
+    if (recuperar) {
       const [linkFalt, linkHist] = fn === 'painelArquivoDias' ? args : args.slice(1);
-      const pf = planilhaGoogle({ id: idPlanilha(linkFalt), sa: process.env.GOOGLE_SA_JSON });
-      extras = { aduana: [pf], carrinho: [pf], ps: [pf] };
-      if (String(linkHist || '').trim()) extras.historico = [planilhaGoogle({ id: idPlanilha(linkHist), sa: process.env.GOOGLE_SA_JSON })];
+      const varias = (t) => String(t || '').split(/[\s,;]+/).filter(Boolean).map((x) => planilhaGoogle({ id: idPlanilha(x), sa: process.env.GOOGLE_SA_JSON }));
+      const pf = varias(linkFalt), ph = varias(linkHist);
+      extras = {};
+      if (pf.length) Object.assign(extras, { aduana: pf, carrinho: pf, ps: pf });
+      if (ph.length) extras.historico = ph;
     }
 
     const nucleo = criarNucleo({
       planilha: planilhaGoogle({ id: process.env.PLANILHA_ID, sa: process.env.GOOGLE_SA_JSON }),
-      cache: sb.cache, fotos: sb.fotos, extras, regras: regras(), usuario: usuario.email,
+      cache: sb.cache, fotos: sb.fotos, extras, dadosPlanilha: planilhaDados(), modoAntigo: recuperar, regras: regras(), usuario: usuario.email,
     });
     const r = await nucleo[fn](...args);
     return responder(200, { r });

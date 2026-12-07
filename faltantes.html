@@ -871,10 +871,10 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const falta = A.dias ? A.dias.filter((d) => !d.temFoto).length : 0;
     return '<details class="card" id="arquivo"' + (S.arqAberto ? ' open' : '') + '><summary><h2 style="display:inline">Recuperar dias arquivados (Administrador)</h2></summary>' +
       '<p class="note">Monta a <b>foto</b> dos dias que já saíram da planilha, lendo os arquivos da pasta <b>Faltantes – Arquivo</b> do Drive. ' +
-      'Antes, compartilhe os 2 arquivos como <b>Leitor</b> com ' + (A.email ? '<b>' + esc(A.email) + '</b>' : 'a conta de serviço do app') + '. Faça isso uma vez; daqui para frente as fotos são tiradas sozinhas.</p>' +
+      'Os dias que ainda estão na Base SSP53 também entram (mesmo com os campos vazios). Antes, compartilhe os arquivos como <b>Leitor</b> com ' + (A.email ? '<b>' + esc(A.email) + '</b>' : 'a conta de serviço do app') + '. Faça isso uma vez; daqui para frente as fotos são tiradas sozinhas.</p>' +
       '<div class="controls">' +
         '<label style="flex:1;min-width:280px">Link do "Arquivo Faltantes AAAA-MM"<input type="text" id="arqFalt" value="' + esc(A.falt) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></label>' +
-        '<label style="flex:1;min-width:280px">Link do "Arquivo Histórico AAAA-MM (quinzena)"<input type="text" id="arqHist" value="' + esc(A.hist) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></label>' +
+        '<label style="flex:1;min-width:280px">Links dos "Arquivo Histórico AAAA-MM (quinzena)" — pode colar mais de um, separados por espaço<input type="text" id="arqHist" value="' + esc(A.hist) + '" placeholder="https://docs.google.com/spreadsheets/d/… https://docs.google.com/spreadsheets/d/…"></label>' +
       '</div><div class="controls">' +
         '<button type="button" id="arqConferir"' + (A.rodando ? ' disabled' : '') + '>1. Conferir dias do arquivo</button>' +
         '<button type="button" id="arqMontar"' + (A.rodando || !falta ? ' disabled' : '') + '>2. Montar ' + (falta ? fmt(falta) + ' foto' + (falta > 1 ? 's' : '') : 'fotos') + '</button>' +

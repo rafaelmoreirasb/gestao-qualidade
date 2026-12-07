@@ -25,6 +25,7 @@ const CFG = {
   DIAS_RECENTES: 4,
   DIAS_CACHE_SEG: 300,      // lista de dias: 5 min
   PREPARAR_DIAS: 3,         // quando a planilha avisa que recebeu dados, recalcula os 3 dias mais recentes
+  GAIOLAS_SEG: 180 * 86400, // conta da gaiola guardada 180 dias (a planilha nova apaga o carrinho depois de 48 h)
   PREPARAR_TEMPO_MS: 40000, // ... sem passar de 40 s (o Vercel corta em 60)
   FOTOS_POR_AVISO: 2,       // a cada aviso da planilha, tira a foto de até 2 dias encerrados que ainda não têm foto
   JUNTAR_BLOCOS: 1500,      // blocos de linhas do mesmo dia com menos de 1500 linhas entre eles são lidos juntos (menos pedidos ao Google)
@@ -61,9 +62,30 @@ const FONTES = {
     colunas: ['Shipment ID', 'Estado aduana', 'Rota', 'Gaiola (rota otim,)', 'Doca', 'Estado carrinho', 'Hora aduana', 'Auditor aduana',
       'Classificacao', 'Situacao', 'Status tratativa', 'Tratativa - responsavel/obs', 'Concluido em'],
     texto: (g) => juntar(g('Estado aduana'), g('Gaiola (rota otim,)'), g('Classificacao'), g('Status tratativa'), g('Tratativa - responsavel/obs')) },
+  // (a Torre e o Direcionamento continuam na Base SSP53)
   direcionamento: { aba: 'Direcionamento Manual', id: 'ID DO PRODUTO', data: null, hora: null, quando: 'Carimbo de data/hora',
     colunas: ['Carimbo de data/hora', 'ID DO PRODUTO', 'STATUS', 'REDIRECIONAMENTO', 'ROTA', 'CICLO'],
     texto: (g) => juntar(g('STATUS'), g('REDIRECIONAMENTO') && 'redirecionamento ' + g('REDIRECIONAMENTO'), g('ROTA')) },
+};
+
+/* PLANILHA DE DADOS NOVA (07/12/2026): "Projeto_Faltante_Aduana" — abas pequenas, alimentadas pelo BigQuery e limpas
+   sozinhas (depois de 48 h ficam só os pacotes faltantes). O painel lê daqui Aduana, Histórico (Conteinerização),
+   Carrinho e Problem Solving; o resto (Base Inventário, Direcionamento, Regras, Classificação manual, Responsáveis,
+   Resumo diário, Colaboradores) continua na Base SSP53. Os nomes das colunas são traduzidos para os nomes antigos
+   (origem: nome antigo -> nome na planilha nova), então as regras não mudam. Rota = Gaiola + "_" + Ciclo (ex.: J11_PM1). */
+const rotaDe = (g, c) => { g = String(g || '').trim(); c = String(c || '').trim(); return g && c && !g.includes('_') ? g + '_' + c : g; };
+const FONTES_NOVA = {
+  aduana: Object.assign({}, FONTES.aduana, { aba: 'Aduana/Auditoria',
+    origem: { 'Shipment ID': 'Shipment_ID', 'Data auditoria': 'Data', 'Rep auditoria': 'Rep_auditoria', 'Tipo do pacote': 'Tipo_pacote' },
+    extras: ['Gaiola', 'Ciclo'], derivar: (o) => { o['ID da rota'] = rotaDe(o['Gaiola'], o['Ciclo']); } }),
+  historico: Object.assign({}, FONTES.historico, { aba: 'Conteinerização' }),
+  carrinho: Object.assign({}, FONTES.carrinho, {
+    origem: { 'Shipment ID': 'Shipment_ID', 'Rep auditoria': 'Rep_auditoria', 'Tipo': 'Tipo_pacote' },
+    extras: ['Ciclo'], derivar: (o) => { o['Gaiola'] = rotaDe(o['Gaiola'], o['Ciclo']); } }),
+  ps: Object.assign({}, FONTES.ps, { aba: 'Solução de Problema',
+    origem: { 'ID do pacote': 'ID_do_pacote', 'Problem Solver': 'Problem_Solver', 'Hora': 'Hora_criacao', 'Data': 'Data_criacao',
+      'Resolução': 'Resolucao', 'Status de resolução': 'Status_de_resolucao', 'Origem de dano': 'Origem_de_dano', 'Tipo de dano': 'Tipo_de_dano',
+      'Tipo de caso': 'Tipo_de_caso', 'Rota sugerida': 'Rota_sugerida', 'Motivo da exclusão': 'Motivo_da_exclusao', 'ID do caso': 'ID_caso' } }),
 };
 
 const CAB_REGRAS = ['Ordem', 'Código', 'Ligada', 'Pergunta (se SIM, o pacote para aqui)', 'Resultado', 'Observação', 'Abas usadas'];
@@ -126,8 +148,11 @@ function comMemoria(planilha) {
   });
 }
 
-function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, extras }) {
+function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, extras, dadosPlanilha, modoAntigo }) {
   const P = comMemoria(planilha);
+  const DADOS = dadosPlanilha ? comMemoria(dadosPlanilha) : null;
+  // planilha nova ligada? (na recuperação de dias arquivados lê tudo do jeito antigo: Base SSP53 + arquivos)
+  const NOVA = !!DADOS && !modoAntigo && !Object.keys(extras || {}).length;
   const EXTRAS = {}; // fonte -> [planilha] lidas junto (recuperação dos arquivos)
   Object.keys(extras || {}).forEach((k) => { EXTRAS[k] = (extras[k] || []).filter(Boolean).map(comMemoria); });
   const quem = usuario || '(painel)';
@@ -145,9 +170,9 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
 
   /** Lê a aba na Base SSP53 e, se houver (recuperação), também nas planilhas de arquivo; junta as linhas. */
   async function lerAba(fonte, dias) {
-    const r = await lerAbaEm(P, fonte, dias);
+    const r = NOVA && FONTES_NOVA[fonte] ? await lerAbaEm(DADOS, FONTES_NOVA[fonte], dias) : await lerAbaEm(P, FONTES[fonte], dias);
     for (const X of EXTRAS[fonte] || []) {
-      const x = await lerAbaEm(X, fonte, dias);
+      const x = await lerAbaEm(X, FONTES[fonte], dias);
       if (!x.aviso) r.linhas = r.linhas.concat(x.linhas);
       else if (!r.linhas.length && r.aviso) r.aviso = x.aviso;
       if (r.aviso && x.linhas.length) delete r.aviso;
@@ -155,25 +180,25 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     return r;
   }
   /** Lê uma aba devolvendo só as colunas pedidas (pelo nome do cabeçalho) e, se der, só as linhas dos dias pedidos. */
-  async function lerAbaEm(P, fonte, dias) {
-    const f = FONTES[fonte];
+  async function lerAbaEm(P, f, dias) {
     if (!(await P.existe(f.aba))) return { linhas: [], aviso: 'Aba "' + f.aba + '" não existe.' };
     const cab = ((await P.ler(f.aba, '1:1'))[0] || []).map((c) => cel(c).trim());
     const idx = {};
     cab.forEach((c, i) => { const k = norm(c); if (c && !(k in idx)) idx[k] = i; });
-    if (!(norm(f.id) in idx)) return { linhas: [], aviso: 'Aba "' + f.aba + '": não achei a coluna "' + f.id + '".' };
-    const usar = f.colunas.filter((c) => norm(c) in idx);
-    const menor = Math.min(...usar.map((c) => idx[norm(c)])), maior = Math.max(...usar.map((c) => idx[norm(c)]));
+    const src = (c) => norm((f.origem && f.origem[c]) || c); // nome antigo -> coluna na planilha (planilha nova)
+    if (!(src(f.id) in idx)) return { linhas: [], aviso: 'Aba "' + f.aba + '": não achei a coluna "' + ((f.origem && f.origem[f.id]) || f.id) + '".' };
+    const usar = [...f.colunas, ...(f.extras || [])].filter((c) => src(c) in idx);
+    const menor = Math.min(...usar.map((c) => idx[src(c)])), maior = Math.max(...usar.map((c) => idx[src(c)]));
     const C1 = letra(menor), C2 = letra(maior);
-    const paraObj = (r) => { const o = {}; usar.forEach((c) => { o[c] = cel(r[idx[norm(c)] - menor]).trim(); }); return o; };
+    const paraObj = (r) => { const o = {}; usar.forEach((c) => { o[c] = cel(r[idx[src(c)] - menor]).trim(); }); if (f.derivar) f.derivar(o); return o; };
 
     // Sem filtro de dia: lê a aba inteira (só as colunas usadas)
-    if (!(f.data && dias && norm(f.data) in idx)) return { linhas: (await P.ler(f.aba, C1 + '2:' + C2)).map(paraObj) };
+    if (!(f.data && dias && src(f.data) in idx)) return { linhas: (await P.ler(f.aba, C1 + '2:' + C2)).map(paraObj) };
 
     // Com filtro: lê só a coluna de data e depois SÓ os blocos de linhas desses dias. As linhas da planilha não estão
     // em ordem de data (cada importação vai para o fim), então o mesmo dia pode estar em vários pedaços da aba.
     const alvo = new Set(dias.map(dmy));
-    const L = letra(idx[norm(f.data)]);
+    const L = letra(idx[src(f.data)]);
     const col = await P.ler(f.aba, L + '2:' + L);
     const blocos = []; // [linhaInicial, linhaFinal] da planilha
     for (let i = 0; i < col.length; i++) {
@@ -225,7 +250,7 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   async function dadosDoDia(dia, forcar, opc) {
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
-    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1'; // com a janela na chave: mudar a janela recalcula tudo (c1 = com a conta do carrinho, 25/11)
+    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1' + (NOVA ? ':n1' : ''); // n1 = planilha nova (07/12) // com a janela na chave: mudar a janela recalcula tudo (c1 = com a conta do carrinho, 25/11)
     // dia que já saiu da aba Aduana: abre pela FOTO (mesmo com "Atualizar agora": não há mais o que ler na planilha)
     if (fotos && !(opc && opc.recuperar) && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
     if (!forcar) { const c = await cache.ler(chave); if (c) return c; }
@@ -256,10 +281,21 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
       const id = String(o['Shipment ID'] || '').trim();
       if (!id || !String(o['Gaiola'] || '').trim()) return;
       const k = chaveGaiola(o);
-      if (!gaiolas.has(k)) gaiolas.set(k, { bipados: new Set(), sem: new Set() });
+      if (!gaiolas.has(k)) gaiolas.set(k, { bipados: new Set(), sem: new Set(), vol: new Set() });
       const g = gaiolas.get(k);
-      (/^(faltante|pendente)/.test(norm(o['Estado'])) ? g.sem : g.bipados).add(id);
+      const sem = /^(faltante|pendente)/.test(norm(o['Estado']));
+      (sem ? g.sem : g.bipados).add(id);
+      if (!sem && norm(o['Tipo']).startsWith('volum')) g.vol.add(id); // planilha nova: tipo vem na própria linha
     });
+    // A planilha nova apaga o carrinho depois de 48 h: junta com a conta guardada da última vez (Supabase, 180 dias)
+    let gaiolasSalvas = {};
+    if (NOVA) { try { gaiolasSalvas = (await cache.ler('gaiolas:' + dia)) || {}; } catch (e) { gaiolasSalvas = {}; } }
+    const juntarGaiola = (k) => {
+      const g = gaiolas.get(k) || { bipados: new Set(), sem: new Set(), vol: new Set() }, s0 = gaiolasSalvas[k];
+      if (s0) { (s0.b || []).forEach((x) => g.bipados.add(x)); (s0.s || []).forEach((x) => g.sem.add(x)); (s0.v || []).forEach((x) => g.vol.add(x)); }
+      gaiolas.set(k, g);
+      return g;
+    };
     nomes.forEach((fonte, k) => {
       const f = FONTES[fonte], r = lidas[k];
       if (r.aviso) avisos.push(r.aviso);
@@ -286,9 +322,14 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
       const car = naJanela.filter((e) => e.fonte === 'carrinho').pop(); // a mais recente na janela
       let carrinho = null;
       if (car) {
-        const o = car.dados, g = gaiolas.get(chaveGaiola(o));
+        const o = car.dados, k = chaveGaiola(o), g = NOVA ? juntarGaiola(k) : gaiolas.get(k);
         carrinho = { auditor: String(o['Rep auditoria'] || '').trim(), gaiola: String(o['Gaiola'] || '').trim(), estado: String(o['Estado'] || '').trim(),
           dia: diaDe(o['Data']), bipados: g ? [...g.bipados] : [], semBipar: g ? g.sem.size : 0 };
+        if (NOVA) { // números prontos (sem One Bipe) e a conta guardada para quando a planilha apagar o carrinho
+          const vol = g ? [...g.bipados].filter((x) => g.vol.has(x)).length : 0;
+          Object.assign(carrinho, { bipados: g ? g.bipados.size : 0, volumoso: vol, sorting: (g ? g.bipados.size : 0) - vol });
+          gaiolasSalvas[k] = { b: g ? [...g.bipados] : [], s: g ? [...g.sem] : [], v: g ? [...g.vol] : [] };
+        }
       }
       pacotes.push({ carrinho,
         id, dia, aduana: x.aduana, vezesFaltante: x.vezes, temSorting: !!sort, ancora: sort ? sort.chave : null,
@@ -296,7 +337,8 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
         rota: x.aduana['ID da rota'] || '', horaAduana: x.aduana['Hora'] || '', rep: x.aduana['Rep auditoria'] || '',
       });
     }
-    const out = { dia, geradoEm: Date.now(), segundos: Math.round((Date.now() - inicioProc) / 100) / 10, pacotes, avisos };
+    if (NOVA && Object.keys(gaiolasSalvas).length) { try { await cache.gravar('gaiolas:' + dia, gaiolasSalvas, CFG.GAIOLAS_SEG); } catch (e) { avisos.push('Conta da gaiola não foi guardada: ' + e.message); } }
+    const out = { dia, geradoEm: Date.now(), segundos: Math.round((Date.now() - inicioProc) / 100) / 10, pacotes, avisos, planilhaNova: NOVA || undefined };
     const recente = Date.now() - D.getTime() < CFG.DIAS_RECENTES * 86400000;
     await cache.gravar(chave, out, recente ? CFG.CACHE_RECENTE_SEG : CFG.CACHE_SEG);
     // Resumo diário (base de semana/mês): regravado sempre que o dia é recalculado
@@ -546,6 +588,10 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   const tipoDe = (ids, id) => (ids ? (ids.has(String(id).trim()) ? 'Volumoso' : 'Sorting') : '');
   async function marcarTipos(dados) {
     if (dados && dados.tiposNaFoto) return dados; // a foto já guardou Volumoso × Sorting e a conta do carrinho
+    if (dados && dados.planilhaNova) { // planilha nova: tipo na coluna Tipo_pacote da Aduana; conta da gaiola já em números
+      (dados.pacotes || []).forEach((p) => { const t = norm((p.aduana || {})['Tipo do pacote']); p.tipo = t.startsWith('volum') ? 'Volumoso' : t.startsWith('sort') ? 'Sorting' : null; });
+      return dados;
+    }
     let ids = null;
     try { ids = await idsOneBipe(); } catch (e) { console.warn('One Bipe: ' + e.message); }
     (dados && dados.pacotes || []).forEach((p) => {
@@ -593,13 +639,14 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   /* ---------- recuperar dias arquivados (Administrador, uma vez) ---------- */
   /** Dias com faltantes nas planilhas de arquivo (aba Aduana) e se já têm foto. */
   async function arquivoDias() {
-    const linhas = [];
-    for (const X of EXTRAS.aduana || []) { const r = await lerAbaEm(X, 'aduana', null); if (r.aviso) throw new Error('Arquivo de faltantes: ' + r.aviso); linhas.push(...r.linhas); }
+    const linhas = (await lerAba('aduana', null)).linhas; // Base SSP53 (aba Aduana) + arquivos informados
+    let naNova = new Set();
+    if (DADOS) { const r = await lerAbaEm(DADOS, FONTES_NOVA.aduana, null); naNova = new Set(r.linhas.map((o) => diaDe(o['Data auditoria'])).filter(Boolean)); }
     const cont = {};
     for (const o of linhas) if (norm(o['Estado']) === 'faltante') { const d = diaDe(o['Data auditoria']); if (d) cont[d] = (cont[d] || 0) + 1; }
     let comFoto = new Set();
     if (fotos) comFoto = new Set((await fotos.listar()).map((f) => f.dia));
-    return Object.keys(cont).map((d) => ({ dia: d, n: cont[d], t: lerDataHora(d).getTime(), temFoto: comFoto.has(d) })).sort((a, b) => a.t - b.t);
+    return Object.keys(cont).filter((d) => !naNova.has(d)).map((d) => ({ dia: d, n: cont[d], t: lerDataHora(d).getTime(), temFoto: comFoto.has(d) })).sort((a, b) => a.t - b.t);
   }
   /** Calcula o dia lendo a Base SSP53 + os arquivos e guarda a foto. */
   async function fotoDoArquivo(dia) {

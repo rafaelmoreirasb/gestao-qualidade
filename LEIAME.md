@@ -199,6 +199,14 @@ classificação manual e os responsáveis por ilha também são gravados lá.
 - **Volumoso × Sorting**: o pacote é Volumoso se o ID está na aba One Bipe. Há botões de filtro e uma etiqueta em cada pacote.
 - **Período** (desde 21/11/2026): **Um dia** ou **Escolher período** com **De** e **Até** (qualquer dia, ex.: de quarta a quarta), com dados da aba `Resumo diário`. Começa nos últimos 7 dias até o dia mais recente.
 - **Indicadores no topo** (sempre, no dia e no período, mudam com o filtro): **Total de faltantes**; rosca **Sorting × Volumoso** com o total no meio (e "Sem tipo" quando houver); **Quem errou: DHL · Diaristas · Full** (reservado: aguardando definir como atribuir o erro; a aba Colaboradores já tem a coluna Tipo).
+- **Planilha de dados nova** (desde 07/12/2026): o painel lê Aduana (aba **Aduana/Auditoria**), Histórico (aba
+  **Conteinerização**), **Auditoria de Carrinho** e Problem Solving (aba **Solução de Problema**) da planilha
+  **Projeto_Faltante_Aduana** (ID no `api/faltantes.js`; compartilhada como Leitor com a conta de serviço), que é pequena
+  (alimentada pelo BigQuery e limpa sozinha). Volumoso × Sorting vem da coluna Tipo_pacote da Aduana (não usa mais a One
+  Bipe). Rota do painel = Gaiola + "_" + Ciclo (ex.: J11_PM1). Base Inventário, Direcionamento Manual, Regras,
+  Classificação manual, Responsáveis, Resumo diário e Colaboradores continuam na Base SSP53. Como a planilha nova apaga o
+  carrinho depois de 48 h, a conta da gaiola fica guardada no Supabase (cache, 180 dias) na primeira vez que o dia é
+  calculado. Para voltar a ler tudo da Base SSP53: variável FALTANTES_PLANILHA_DADOS = nao no Vercel.
 - **Foto do dia** (desde 25/11/2026): a planilha guarda só 15 dias, mas o painel guarda uma **foto** de cada dia encerrado
   (janela de 48 h de todos os pacotes fechada) no Supabase, tabela `faltantes_foto` (`sql/020_faltantes_foto.sql`), para
   sempre. A foto é tirada sozinha a cada aviso da planilha (até 2 dias por aviso) e regravada sempre que o dia é recalculado
