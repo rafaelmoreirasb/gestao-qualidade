@@ -58,8 +58,6 @@
     border: 1px solid var(--preto); background: var(--branco); color: var(--preto); }
   button:hover:not(:disabled) { background: var(--amarelo-claro); }
   button:disabled { opacity: .6; cursor: wait; }
-  #btnAtualizar { border: 0; background: var(--vermelho); color: var(--branco); }
-  #btnAtualizar:hover:not(:disabled) { background: var(--vermelho-escuro); }
   select, input { height: 40px; padding: 0 12px; border: 1px solid var(--cinza-campo); border-radius: var(--raio); font-size: 15px; background: var(--branco); color: var(--preto); }
   select { font-weight: 600; min-width: 220px; }
   button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 1px; }
@@ -235,7 +233,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     </nav>
     <div class="status">
       <span><span id="dot" class="dot load"></span><span id="atualizado">Carregando…</span></span>
-      <button id="btnAtualizar" type="button">↻ Atualizar agora</button>
     </div>
   </div>
 </header>
@@ -315,7 +312,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 
   async function atualizar(forcar) {
     if (S.carregando) return;
-    S.carregando = true; S.forcando = !!forcar; status('load'); $('#btnAtualizar').disabled = true;
+    S.carregando = true; S.forcando = !!forcar; status('load');
     try {
       if (S.aba === 'responsaveis') { await carregarRespAba(); S.ultima = new Date(); S.geradoEm = null; aviso(''); render(); status('ok'); return; }
       S.dias = await chamar('painelListarDias', !!forcar);
@@ -345,7 +342,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       aviso('Não foi possível atualizar: ' + (e && e.message ? e.message : e) + (S.pacotes.length ? ' Mantendo os últimos dados.' : ''), true);
       status('erro');
     } finally {
-      S.carregando = false; $('#btnAtualizar').disabled = false;
+      S.carregando = false;
     }
   }
 
@@ -518,7 +515,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     m.innerHTML = indicadores(Ltodas, 'no período ' + (P.rot || '')) + chipsTipo(Ltodas) +
       '<p class="lead">Período: <b>' + esc(P.rot || '') + '</b>' + (P.ini ? ' (' + esc(P.ini) + ' a ' + esc(P.fim) + ')' : '') + ' · <b>' + fmt(dias.length) + '</b> dia' + (dias.length === 1 ? '' : 's') + ' com dados. ' +
       'Os dados vêm da aba <b>Resumo diário</b> (o resultado final já considera a sua classificação manual). Clique num dia para abrir o detalhe com a linha do tempo.</p>' +
-      (faltam ? '<p class="msg">Ainda faltam <b>' + fmt(faltam) + '</b> dia(s) para entrar no resumo; clique em <b>Atualizar agora</b> para completar.</p>' : '') +
+      (faltam ? '<p class="msg">Ainda faltam <b>' + fmt(faltam) + '</b> dia(s) para entrar no resumo; eles entram sozinhos na próxima atualização.</p>' : '') +
       (semDados ? '<p class="msg">Nenhum faltante neste período na aba Resumo diário. ' + (P.vazio ? 'Escolha o primeiro e o último dia.' : 'O resumo começa nos dias que estavam na planilha quando o painel foi atualizado.') + '</p>' : '') +
       '<section class="tiles">' +
         tile('Faltantes', L.length, 'no período') +
@@ -1044,7 +1041,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 
   /* ---------- eventos ---------- */
   $('#rodape').textContent = 'Dados ao vivo da planilha "Base SSP53". Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
-  $('#btnAtualizar').onclick = () => atualizar(true);
   $('#selDia').onchange = (e) => { salvarVistos(); S.dia = e.target.value; S.vistosAntes = null; S.filtro = null; S.pacotes = []; try { history.replaceState(null, '', '#' + encodeURIComponent(S.dia)); } catch (x) {} atualizar(false); };
   document.querySelectorAll('#menu a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.aba !== S.aba) trocarAba(a.dataset.aba); }; });
   $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; desenharModo(); atualizar(false); };
