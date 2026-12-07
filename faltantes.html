@@ -284,10 +284,19 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   const chamar = async (fn, ...args) => {
     if (GRAVA[fn] && NIVEL[GRAVA[fn]] !== 'editar') throw new Error('sua conta só pode ver esta parte.');
     const cliente = window.parent && window.parent.gqSb;
-    const sessao = cliente ? (await cliente.auth.getSession()).data.session : null;
-    if (!sessao) throw new Error('Entre no app de novo (sessão expirada).');
-    const r = await fetch('/api/faltantes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessao.access_token }, body: JSON.stringify({ fn, args }) });
-    const j = await r.json().catch(() => ({ erro: 'Resposta inválida do servidor (' + r.status + ').' }));
+    if (!cliente) throw new Error('Abra o painel pelo app (menu Faltante Aduana).');
+    // O login (token) vale 1 h. Com a aba parada em segundo plano ele pode vencer antes de ser renovado:
+    // se o servidor recusar, a tela renova o login e tenta de novo uma vez (07/12/2026).
+    const enviar = async (renovar) => {
+      let sessao = (await cliente.auth.getSession()).data.session;
+      if (renovar || !sessao) { try { sessao = (await cliente.auth.refreshSession()).data.session || sessao; } catch (e) { /* segue */ } }
+      if (!sessao) return { r: { status: 401 }, j: { erro: 'Entre no app de novo (sessão expirada).' } };
+      const r = await fetch('/api/faltantes', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sessao.access_token }, body: JSON.stringify({ fn, args }) });
+      const j = await r.json().catch(() => ({ erro: 'Resposta inválida do servidor (' + r.status + ').' }));
+      return { r, j };
+    };
+    let { r, j } = await enviar(false);
+    if (r.status === 401) ({ r, j } = await enviar(true));
     if (!r.ok) throw new Error(j.erro || ('Erro ' + r.status));
     return j.r;
   };
@@ -429,6 +438,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       if (digitando()) { S.redesenharDepois = true; return; }
       if (S.aba === 'responsaveis') { S.respAba = respDoDia(S.respDia); montarLinhas(); render(); }
       else if (S.modo === 'dia') await mostrarDia();
+      else await mostrar(); // período: recarrega (e tira um aviso de erro que tenha ficado na tela)
     } catch (e) { console.warn('renovar', e); } finally { S.renovando = false; }
   }
 

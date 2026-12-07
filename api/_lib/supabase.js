@@ -14,7 +14,8 @@ function supabaseServidor({ url, chaveServico }) {
   async function usuarioDoToken(tokenUsuario) {
     if (!tokenUsuario) return null;
     const r = await fetch(base + '/auth/v1/user', { headers: { apikey: chaveServico, Authorization: 'Bearer ' + tokenUsuario } });
-    if (!r.ok) return null;
+    if (r.status === 401 || r.status === 403) return null; // token vencido ou inválido
+    if (!r.ok) throw new Error('Não consegui conferir o login agora (Supabase respondeu ' + r.status + '). Tente de novo em instantes.');
     const u = await r.json();
     if (!u || !u.id) return null;
     const p = await fetch(base + '/rest/v1/pel_perfis?select=papel,nome,abas&user_id=eq.' + encodeURIComponent(u.id), { headers: cab });
