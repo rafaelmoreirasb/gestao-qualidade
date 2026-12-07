@@ -5,7 +5,7 @@ App web da operação DHL Supply Chain Mirassol SSP53 para registrar desvios de 
 ## Situação atual: Fase 11 — Permissões (18/11/2026, no link oficial)
 
 - **Fase 11:** nova aba **Permissões** (só Administrador). O Administrador escolhe, **conta por conta**, quais abas cada pessoa vê (**Ver**, só consulta) ou usa (**Editar**). Papel novo **Usuário** (não entra na PEL). A subaba Usuários saiu da PEL. Ver a seção "Fase 11 · Aba Permissões".
-- **Fase 10:** nova aba **Faltante Aduana** (só Administrador). É o painel dos pacotes faltantes na aduana para a reunião diária, que antes rodava no Google Apps Script. Os dados continuam na planilha do Google Sheets. Ver a seção "Fase 10 · Aba Faltante Aduana" e a pasta [`docs/faltante-aduana/`](docs/faltante-aduana/contexto.md).
+- **Fase 10:** nova aba **Faltante Aduana** (só Administrador). É o painel dos pacotes faltantes na aduana para a reunião diária, que antes rodava no Google Apps Script. Os dados continuam na planilha do Google Sheets. Ver a seção "Aba Faltante Aduana" e a pasta [`docs/faltante-aduana/`](docs/faltante-aduana/contexto.md).
 - Antes: Fase 9 — Calculadora PEL e contas por papel + Alterações PEL 1 (09/11/2026) e PEL 2 (11/11/2026).
 
 - **Tela de login** por e-mail e senha (Supabase). Senha errada é recusada com a mensagem "E-mail ou senha incorretos".
@@ -179,158 +179,67 @@ Ações no formato **5W2H**, com Origem e Status.
 - A leitura da Base SSP53 é feita pela função `api/colaboradores.js` (mesma ligação com o Google do Faltante Aduana; só responde para Administrador ou conta com Colaboradores em Editar). Quem grava é a própria tela, com as regras do banco.
 - **Gemba, Painel e Cronograma** mostram o **User ext** ao lado do nome (no lugar da matrícula) e buscam por nome, User ext, matrícula ou CPF. Quem só tem a matrícula antiga (ex.: desligados antigos) continua mostrando a matrícula.
 
-## Fase 10 · Aba Faltante Aduana (desde 17/11/2026)
+## Aba Faltante Aduana (Fase 10, desde 17/11/2026; reorganizada em 07/12/2026)
 
-Painel dos pacotes **faltantes na aduana** para a reunião diária. Veio do projeto `rafaelmoreirasb/painel-faltantes`, que antes
-rodava como Web App do Google Apps Script.
+Painel dos pacotes **faltantes na aduana** para a reunião diária. Sub-abas **Faltantes** e **Responsáveis por ilha**, cada
+uma com permissão própria (Ver ou Editar) na aba Permissões. A base começa em **01/12/2026**.
 
-**Os dados continuam na planilha do Google Sheets** **"Base SSP53"** (desde 17/11/2026; antes era a "Conteneirização de Pacotes - Base SSP53"). O app só lê e apresenta. A
-classificação manual e os responsáveis por ilha também são gravados lá.
+**De onde vêm os dados**
 
-**O que a aba mostra**
-- Cada pacote com `Estado = Faltante` na aba Aduana, no dia escolhido.
-- A **linha do tempo** de cada pacote:
-  - começa no 1º bipe do pacote no dia na aba Histórico (o sorting) e vai até 48 h depois (36 h até 17/11/2026);
-  - junta Histórico, Auditoria de Carrinho, Aduana, Problem Solving, Inventário, Torre Aduana e Direcionamento Manual.
-- A **classificação** de cada pacote:
-  - feita pelas regras R01–R06 (aba `Regras` da planilha + `js/faltantes-regras.js`);
-  - ou feita à mão nas duas últimas colunas, e a manual sempre vence a regra;
-  - quando a classificação manual e uma regra discordam, o painel pergunta qual manter.
-- **Volumoso × Sorting**: o pacote é Volumoso se o ID está na aba One Bipe. Há botões de filtro e uma etiqueta em cada pacote.
-- **Período** (desde 21/11/2026): **Um dia** ou **Escolher período** com **De** e **Até** (qualquer dia, ex.: de quarta a quarta), com dados da aba `Resumo diário`. Começa nos últimos 7 dias até o dia mais recente.
-- **Indicadores no topo** (sempre, no dia e no período, mudam com o filtro): **Total de faltantes**; rosca **Sorting × Volumoso** com o total no meio (e "Sem tipo" quando houver); **Quem errou: DHL · Diaristas · Full** (reservado: aguardando definir como atribuir o erro; a aba Colaboradores já tem a coluna Tipo).
-- **Planilha de dados nova** (desde 07/12/2026): o painel lê Aduana (aba **Aduana/Auditoria**), Histórico (aba
-  **Conteinerização**), **Auditoria de Carrinho** e Problem Solving (aba **Solução de Problema**) da planilha
-  **Projeto_Faltante_Aduana** (ID no `api/faltantes.js`; compartilhada como Leitor com a conta de serviço), que é pequena
-  (alimentada pelo BigQuery e limpa sozinha). Volumoso × Sorting vem da coluna Tipo_pacote da Aduana (não usa mais a One
-  Bipe). Rota do painel = Gaiola + "_" + Ciclo (ex.: J11_PM1). Base Inventário, Direcionamento Manual, Regras,
-  Classificação manual, Responsáveis, Resumo diário e Colaboradores continuam na Base SSP53. Como a planilha nova apaga o
-  carrinho depois de 48 h, a conta da gaiola fica guardada no Supabase (cache, 180 dias) na primeira vez que o dia é
-  calculado. Para voltar a ler tudo da Base SSP53: variável FALTANTES_PLANILHA_DADOS = nao no Vercel.
-  **A base nova começa em 01/12/2026** (novembro não entra): a lista de dias e o período só mostram de 01/12 em diante, o
-  resumo do período fica na aba **Resumo diário (planilha nova)** da Base SSP53 e o quadro de recuperar novembro não aparece.
-  **Atualização automática:** o script da planilha nova (`apps-script/projeto-faltante-aduana/codigo-v7.gs`) avisa o app
-  quando entra dado novo (Aduana, Conteinerização, Solução de Problema ou Carrinho); o app recalcula os dias recentes e o
-  painel aberto se atualiza em até 1 min. Precisa das propriedades APP_URL e FALTANTES_SEGREDO nesse script.
-- **Velocidade (desde 07/12/2026):** na 1ª abertura vem tudo num pedido só (`painelCarga`: lista de dias, o dia, classificações,
-  regras e responsáveis de todos os dias); logo depois a tela baixa os outros dias em segundo plano (`painelVariosDias`, 5 por
-  pedido). Tudo fica guardado na tela: trocar de dia, filtro ou entre Faltantes e Responsáveis não espera o servidor. Quando a
-  planilha avisa que chegou dado novo (versão, conferida a cada 1 min) e a cada 5 min, só os dias que mudaram são buscados de novo,
-  em segundo plano (sem redesenhar enquanto você digita). No servidor, Classificação manual e Regras ficam guardadas no app por
-  10 min (salvar atualiza na hora; mudança feita direto na aba Regras da planilha aparece em até 10 min) e o login é conferido uma
-  vez a cada 2 min.
-- **Foto do dia** (desde 25/11/2026): a planilha guarda só 15 dias, mas o painel guarda uma **foto** de cada dia encerrado
-  (janela de 48 h de todos os pacotes fechada) no Supabase, tabela `faltantes_foto` (`sql/020_faltantes_foto.sql`), para
-  sempre. A foto é tirada sozinha a cada aviso da planilha (até 2 dias por aviso) e regravada sempre que o dia é recalculado
-  enquanto ainda está na planilha. A lista "Dia analisado" junta os dias da aba Aduana com os dias que só têm foto (marcados
-  "· foto"); ao abrir um deles aparece o aviso "📷 Foto do dia". Filtros, tabela, regras, classificação manual e rota inteira
-  funcionam igual (as classificações continuam na aba Classificação manual). Card **Recuperar dias arquivados
-  (Administrador)**, no fim da página: com os links dos arquivos "Arquivo Faltantes AAAA-MM" e "Arquivo Histórico AAAA-MM
-  (quinzena)" (compartilhados como Leitor com a conta de serviço), monta a foto dos dias que já tinham saído da planilha.
-- **Classificar rota inteira** (desde 25/11/2026): quadro acima da tabela Pacote a pacote. Escolha a rota (com a quantidade de
-  faltantes do dia), a classificação e o raciocínio e clique em Aplicar: todos os faltantes do dia daquela rota recebem a mesma
-  classificação na aba Classificação manual (uma linha por pacote, gravadas de uma vez). Pacote que você já classificou fica como
-  está. Quem só tem permissão de Ver não vê o quadro. Segue os filtros da tabela: ao clicar numa barra de "Resultado de cada
-  faltante" (e/ou no Tipo, ou em "só conflitos"), a lista de rotas e o Aplicar valem só para os pacotes com esse filtro; o quadro
-  mostra o filtro em uso e tem "Limpar filtro".
-- **Pacote a pacote › Resultado** (desde 25/11/2026): embaixo do resultado aparece só o número da regra (ex.: "Regra R07"); a
-  pergunta completa fica em Regras em uso.
-- **Pacote a pacote › Auditoria de carrinho** (desde 25/11/2026): Sim/Não (registro na aba Auditoria de Carrinho dentro da
-  janela; se tiver mais de um, o mais recente), quem auditou (Rep auditoria), gaiola, estado e a conta daquela gaiola no dia com
-  aquele auditor: quantos bipou Sorting e Volumoso (Correto ou A mais; tipo pela aba One Bipe) e quantos ficaram sem bipar
-  (Faltante ou Pendente). A busca acha também pelo auditor e pela gaiola.
-- **Regras em uso** fica no fim da página, fechada; abre na setinha. Os Responsáveis continuam onde estavam.
-- **Responsáveis por ilha**: sub-aba própria. Ilha = letra da rota. Quem tem erro de conteinerização em pacote Volumoso
-  aparece como "cobrar: Nome".
-  Desde 23/11/2026 tem também as **Funções do dia** (Bipagem, Indução, Tracionando, 5S, Gemba, PS, Assistente e Coordenador): 1 pessoa em cada, com
-  **+ Acrescentar** para pôr mais. Ficam na mesma aba **Responsáveis** da planilha, com a "ilha" `F:FUNÇÃO:número`
-  (ex.: `F:BIPAGEM:1`), e não entram na conta de erros por responsável. Ao lado de cada nome aparece **DHL**, **Diarista** ou
-  **Full** (coluna Tipo da aba Colaboradores). O botão **📋 Copiar para o WhatsApp** copia o texto
-  "*Layout Volumoso (dia)*" com as ilhas e as funções preenchidas. "Copiar do dia anterior" também copia as funções.
-- **Atualiza sozinho quando a planilha recebe dados novos:** depois de importar (relatórios, Inventário, Histórico,
-  Direcionamento ou Torre), o Apps Script da Base SSP53 avisa o app (`relAvisarApp`, com a senha `FALTANTES_SEGREDO`); o app
-  recalcula os 3 dias mais recentes e a tela aberta confere a cada 1 min se há versão nova e recarrega sozinha (os dados
-  aparecem 1 a 2 min depois da importação). Além disso, recarrega a cada 5 min. (Desde 07/12/2026 não tem mais o botão Atualizar agora: a atualização é só automática.)
-- Para achar um dia, o app lê a coluna de data e depois **só os blocos de linhas daquele dia** (as abas não ficam em ordem
-  de data, porque cada importação vai para o fim).
+| Onde | O quê |
+|---|---|
+| Planilha **Projeto_Faltante_Aduana** (alimentada pelo BigQuery, limpa sozinha) | Aduana (aba **Aduana/Auditoria**, só Faltante e A mais), Histórico (aba **Conteinerização**), **Auditoria de Carrinho**, Problem Solving (aba **Solução de Problema**) |
+| Planilha **Base SSP53** | **Base Inventário** (copiada da Base Mirassol pelo script Labor_Sorting), **Direcionamento Manual**, e as abas do app: **Regras**, **Classificação manual**, **Responsáveis**, **Resumo diário (planilha nova)**, **Colaboradores** |
+| Supabase | `faltantes_cache` (dias prontos, classificações, regras, responsáveis, conta da gaiola) e `faltantes_foto` (foto de cada dia encerrado, para sempre) |
 
-**Abas que a planilha Base SSP53 precisa ter** (nomes iguais, porque o painel acha as colunas pelo cabeçalho): Aduana,
-Histórico, Auditoria de Carrinho, Problem Solving, **Base Inventário**, Torre Aduana, Direcionamento Manual e One Bipe. O inventário
-vem da aba **Base Inventário**, que desde 23/11/2026 é copiada a cada 1 hora da aba BASE INVENTARIO da Base Mirassol Oficial
-(só de 01/11/2026 em diante; não é apagada). A aba **Histórico** guarda só os últimos 15 dias: as linhas mais velhas vão toda
-madrugada para as planilhas **Arquivo Histórico AAAA-MM (1ª/2ª quinzena)** na pasta Faltantes – Arquivo, onde você pode abrir.
-**Os 4 relatórios do dia** (Inventário, Aduana, Auditoria de Carrinho e Problem Solving) entram juntos pela pasta **Importar
-Inventário** do Drive, pelo Apps Script da Base SSP53 (código em [`apps-script/base-ssp53/`](apps-script/base-ssp53/); instalação em
-[`docs/faltante-aduana/importador.md`](docs/faltante-aduana/importador.md)). Em 17/11/2026
-**faltavam Aduana, Auditoria de Carrinho e Problem Solving** (a função `migrarAbasPlanilhaAntiga` traz o histórico da planilha antiga):
-sem a aba **Aduana** o painel mostra "Ainda não há faltantes na aba Aduana". As abas Regras, Classificação manual, Resumo diário e
-Responsáveis o app **cria sozinho** na primeira vez que precisar; para não perder o que já foi classificado, copie-as da planilha
-antiga. A lista completa de abas e colunas está em [`docs/faltante-aduana/contexto.md`](docs/faltante-aduana/contexto.md), seção 4.
+As duas planilhas são compartilhadas com a conta de serviço `faltante-aduana@…iam.gserviceaccount.com`. O painel acha as
+colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para os de sempre (as regras usam esses nomes).
 
-**Quem vê**: só o **Administrador**, como as outras abas. O servidor também confere o papel antes de responder.
+**O que a tela mostra**
+- Os faltantes do dia na Aduana, cada um com a **linha do tempo**: começa no 1º bipe do pacote no dia na Conteinerização
+  (sorting) e vai até **48 h** depois, juntando Conteinerização, Carrinho, Aduana, Problem Solving, Inventário e Direcionamento.
+- **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
+- **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
+  reservado).
+- **Classificação**: regras R01–R09 (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
+  mão (a manual vence; em conflito o painel pergunta qual manter). Embaixo do resultado aparece só "Regra R0X".
+  R01, R03 e R04 usam a Torre de Aduana, desativada desde 06/11/2026: hoje não disparam.
+- **Classificar rota inteira**: mesma classificação para todos os faltantes de uma rota (segue o filtro de Resultado, Tipo e
+  "só conflitos"; quem já foi classificado fica como está).
+- **Auditoria de carrinho**: Sim/Não, auditor, gaiola, estado e a conta da gaiola (bipou Sorting × Volumoso, sem bipar). Como a
+  planilha apaga o carrinho depois de 48 h, a conta fica guardada no Supabase na 1ª vez que o dia é calculado.
+- **Resultado de cada faltante** (no dia e no período): uma barra por resultado, dividida em Sorting (cinza) e Volumoso
+  (amarelo), com os números; clicar na barra filtra a tabela.
+- **Período** (De/Até): montado na tela com os dias já carregados (os que faltarem são buscados). Mostra os mesmos indicadores,
+  o resultado por tipo de erro, os erros por responsável e por ilha, Classificar rota inteira (grava dia a dia) e o mesmo
+  **Pacote a pacote** do dia, acumulando todos os dias do período (coluna Dia; clicar no dia abre só aquele dia; mostra até
+  600 linhas, o resto pela busca ou pelos filtros). O "bipe novo" (amarelo) fica só no modo Um dia.
+- **Foto do dia**: dia encerrado é guardado no Supabase; se um dia sair da planilha, abre pela foto ("📷 Foto do dia").
+- **Responsáveis por ilha**: ilhas + **Funções do dia** (Bipagem, Indução, Tracionando, 5S, Gemba, PS, Assistente,
+  Coordenador; "+ Acrescentar"), etiqueta DHL/Diarista/Full, "Copiar do dia anterior" e **📋 Copiar para o WhatsApp**
+  ("Layout Volumoso (dia)"). Gravados na aba Responsáveis (funções como `F:FUNÇÃO:número`).
 
-**Como funciona**
-- A tela fica em `faltantes.html` e abre numa moldura dentro da aba (`js/faltantes.js`).
-- A tela pede os dados à função do Vercel `api/faltantes.js`, mandando o login do app.
-- A função lê e grava a planilha pela **Google Sheets API**, com uma **conta de serviço**.
-- O resultado calculado fica alguns minutos na tabela `faltantes_cache` do Supabase, para o painel abrir rápido:
-  - dia recente: 10 min;
-  - dia antigo: 6 h;
-  - nomes, responsáveis e One Bipe: 10 min.
-- Ao recalcular um dia, o servidor regrava as linhas desse dia na aba `Resumo diário`, que é a base do período.
+**Velocidade e atualização**
+- 1ª abertura: tudo num pedido só (`painelCarga`); depois a tela baixa os outros dias em segundo plano (`painelVariosDias`).
+  Trocar de dia, filtro ou sub-aba usa o que já está na tela (instantâneo).
+- O script da Projeto_Faltante_Aduana (`apps-script/projeto-faltante-aduana/codigo-v7.gs`, propriedades APP_URL e
+  FALTANTES_SEGREDO) avisa o app quando entra dado novo; o servidor recalcula os dias recentes e tira as fotos pendentes; a tela
+  confere a cada 1 min e busca só os dias que mudaram (e a cada 5 min o dia na tela), sem redesenhar enquanto você digita.
+- No servidor, classificações e regras ficam guardadas 10 min (salvar atualiza na hora; mudança direto na aba Regras aparece em
+  até 10 min); dia recente 10 min, dia antigo 6 h; login conferido 1 vez a cada 2 min.
 
-### Como ligar (uma vez só, nesta ordem)
+**Arquivos**: `faltantes.html` (tela, numa moldura aberta por `js/faltantes.js`), `js/faltantes-regras.js` (regras, usadas na
+tela e no servidor), `api/faltantes.js` (login, permissão e lista de funções), `api/_lib/nucleo.js` (leitura, linha do tempo,
+regras, resumo, responsáveis, foto), `api/_lib/sheets.js` (Google Sheets API) e `api/_lib/supabase.js` (login, cache e fotos).
 
-1. **Supabase**: SQL Editor > New query > colar `sql/016_faltantes_cache.sql` > Run.
-2. **Google Cloud** (console.cloud.google.com, com a conta que vai ser dona da chave):
-   1. Crie um projeto, por exemplo "faltante-aduana".
-   2. Vá em **APIs & Services > Library**, procure **Google Sheets API** e clique em **Enable**.
-   3. Vá em **IAM & Admin > Service Accounts > Create service account**. Dê um nome, por exemplo "faltante-aduana", e clique em **Done**. Não precisa de papel.
-   4. Abra a conta criada, vá em **Keys > Add key > Create new key > JSON**. Um arquivo `.json` é baixado. **Guarde em lugar seguro e
-      nunca suba no GitHub.**
-3. **Planilha**: abra a planilha **Base SSP53** e clique em **Compartilhar**. Cole o e-mail da conta de serviço (termina em
-   `iam.gserviceaccount.com`, está no arquivo JSON em `client_email`) como **Editor**. Se a DHL não deixar compartilhar com esse
-   e-mail, pare aqui e avise.
-4. **Vercel** > projeto gestao-qualidade > **Settings > Environment Variables**. Crie as 4 variáveis abaixo (Production e
-   Preview):
+**Variáveis no Vercel**: `GOOGLE_SA_JSON`, `PLANILHA_ID` (Base SSP53), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE`,
+`FALTANTES_SEGREDO` e, opcional, `FALTANTES_PLANILHA_DADOS` (outro ID para a planilha de dados).
+SQL: `sql/016_faltantes_cache.sql`, `sql/019_permissao_responsaveis.sql`, `sql/020_faltantes_foto.sql`.
 
-   | Nome | Valor |
-   |---|---|
-   | `GOOGLE_SA_JSON` | o conteúdo inteiro do arquivo `.json` (abrir no Bloco de Notas, copiar tudo e colar) |
-   | `PLANILHA_ID` | `1m2rcujuC2w5qIsrm81nBdTgJxZv3HuukhMTtQBmIH8E` (planilha **Base SSP53**) |
-   | `SUPABASE_URL` | o mesmo endereço que está em `js/supabase.js` |
-   | `SUPABASE_SERVICE_ROLE` | Supabase > Project Settings > API Keys > **secret key** (a chave secreta; nunca vai para o código) |
-   | `FALTANTES_SEGREDO` | uma senha longa (32 letras e números), a **mesma** da propriedade `FALTANTES_SEGREDO` do Apps Script da Base SSP53. Com ela a planilha avisa o app que recebeu dados novos |
+**Mensagens**: "Falta configurar no Vercel: …" = falta variável; "Sem acesso à planilha" = planilha não compartilhada com a
+conta de serviço; "Aba … não existe" = nome de aba mudou na planilha.
 
-   Depois disso, faça um **Redeploy** para as variáveis valerem.
-5. Abra o link de teste, entre como Administrador e abra **Faltante Aduana**. Confira um dia que você conhece.
-6. Quando estiver tudo certo, **desligue o painel antigo no Apps Script** (projeto "Importar Relatórios"):
-   - em **Triggers**, apague o gatilho `painelPreparar`;
-   - em **Deploy > Manage deployments**, arquive o Web App.
-   
-   Os outros gatilhos **continuam**, porque eles **gravam** os dados na planilha: `importarRelatorios`, `arquivarAntigos`, Histórico,
-   Direcionamento e o script da Torre.
-
-### Roteiro de teste (link de teste, entrando como Administrador)
-
-1. O menu mostra **Faltante Aduana**. Abrir a aba: aparece o painel com o dia mais recente, os números e "Dados preparados às…".
-2. Escolher um dia que você conhece: conferir a quantidade de faltantes e 2 ou 3 linhas do tempo.
-3. **Tipo: Volumoso / Sorting**: os botões filtram, e cada pacote tem a etiqueta.
-4. Classificar um pacote "em aberto" (Sua classificação + Raciocínio): conferir a linha nova na aba **Classificação manual** da
-   planilha, com o seu e-mail.
-5. Sub-aba **Responsáveis por ilha**: preencher uma ilha e conferir na aba **Responsáveis** da planilha. Testar "Copiar do dia
-   anterior".
-6. **Escolher período** (De/Até, ex.: de quarta a quarta): aparecem os indicadores do topo, a evolução por dia e os rankings (só Volumoso).
-7. No celular: a aba abre e não rola para o lado.
-8. Entrar com uma conta de **Analista**: a aba Faltante Aduana não aparece.
-
-Depois de aprovado: Pull request `teste` → `main` e, no Apps Script, desligar o painel antigo (passo 6 do "Como ligar").
-
-Documentos da aba (regras, rotina diária, decisões, contexto geral e importador): pasta
-[`docs/faltante-aduana/`](docs/faltante-aduana/contexto.md).
-
-Se aparecer "Falta configurar no Vercel: …", falta alguma das variáveis acima. "Sem acesso à planilha" quer dizer que a planilha
-não foi compartilhada com a conta de serviço.
+Documentos: [`docs/faltante-aduana/`](docs/faltante-aduana/contexto.md) (contexto, regras, rotina e decisões).
 
 ## Fase 11 · Aba Permissões (desde 18/11/2026)
 
@@ -464,7 +373,7 @@ js/pel.js             aba Calculadora PEL (calculadora, Visão geral, Sites e tr
 js/permissoes.js      aba Permissões (papel e abas de cada conta; só Administrador)
 faltantes.html        aba Faltante Aduana: a tela do painel (abre numa moldura dentro da aba)
 js/faltantes.js       abre a moldura da aba Faltante Aduana
-js/faltantes-regras.js regras de classificação R01–R06 (rodam na tela e no servidor)
+js/faltantes-regras.js regras de classificação R01–R09 (rodam na tela e no servidor)
 api/faltantes.js      função do Vercel da aba Faltante Aduana (confere login e a aba: Ver consulta, Editar salva)
 api/_lib/             núcleo (linha do tempo, regras, resumo, responsáveis), Google Sheets API e Supabase
 sql/016_faltantes_cache.sql   tabela faltantes_cache (cache do painel; só o servidor acessa)
@@ -473,7 +382,9 @@ sql/desfazer-017.sql          volta a tranca "só Administrador" do 011
 sql/018_colaboradores_base_ssp53.sql  colunas user_ext e tipo em colaboradores, matrícula opcional e função colaboradores_atualizar_lote (atualização com a Base SSP53)
 api/colaboradores.js  função do Vercel da aba Colaboradores: lê a aba Colaboradores da Base SSP53 (só Administrador ou Colaboradores em Editar)
 vercel.json           tempo máximo da função e arquivo de regras junto dela
-docs/faltante-aduana/ regras, rotina diária, decisões, contexto geral e importador da aba Faltante Aduana
+docs/faltante-aduana/ contexto, regras, rotina diária e decisões da aba Faltante Aduana
+apps-script/projeto-faltante-aduana/ script da planilha Projeto_Faltante_Aduana (dados do BigQuery + aviso ao app)
+apps-script/base-ssp53/ scripts da Base SSP53 (Base Inventário e Colaboradores; o resto não alimenta mais o painel)
 css/pel.css           estilo da aba PEL (tudo dentro de #aba-pel) e das telas de cadastro
 img/pel/              medalhas do PET (Não classifica, Bronze, Prata, Ouro, Platina)
 LEIAME.md             este arquivo
