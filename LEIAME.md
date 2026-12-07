@@ -212,6 +212,13 @@ classificação manual e os responsáveis por ilha também são gravados lá.
   **Atualização automática:** o script da planilha nova (`apps-script/projeto-faltante-aduana/codigo-v7.gs`) avisa o app
   quando entra dado novo (Aduana, Conteinerização, Solução de Problema ou Carrinho); o app recalcula os dias recentes e o
   painel aberto se atualiza em até 1 min. Precisa das propriedades APP_URL e FALTANTES_SEGREDO nesse script.
+- **Velocidade (desde 07/12/2026):** na 1ª abertura vem tudo num pedido só (`painelCarga`: lista de dias, o dia, classificações,
+  regras e responsáveis de todos os dias); logo depois a tela baixa os outros dias em segundo plano (`painelVariosDias`, 5 por
+  pedido). Tudo fica guardado na tela: trocar de dia, filtro ou entre Faltantes e Responsáveis não espera o servidor. Quando a
+  planilha avisa que chegou dado novo (versão, conferida a cada 1 min) e a cada 5 min, só os dias que mudaram são buscados de novo,
+  em segundo plano (sem redesenhar enquanto você digita). No servidor, Classificação manual e Regras ficam guardadas no app por
+  10 min (salvar atualiza na hora; mudança feita direto na aba Regras da planilha aparece em até 10 min) e o login é conferido uma
+  vez a cada 2 min.
 - **Foto do dia** (desde 25/11/2026): a planilha guarda só 15 dias, mas o painel guarda uma **foto** de cada dia encerrado
   (janela de 48 h de todos os pacotes fechada) no Supabase, tabela `faltantes_foto` (`sql/020_faltantes_foto.sql`), para
   sempre. A foto é tirada sozinha a cada aviso da planilha (até 2 dias por aviso) e regravada sempre que o dia é recalculado

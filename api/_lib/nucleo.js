@@ -384,8 +384,16 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   }
 
   /* ---------- aba Regras ---------- */
+  // (07/12) Regras e Classificação manual ficam guardadas no app por 10 min (antes: lidas do Google a cada clique).
   async function lerRegras() {
     if (memo.regras !== undefined) return memo.regras;
+    const c = await cache.ler('regras:v1');
+    if (c) return (memo.regras = c.lista);
+    const lista = await lerRegrasDaPlanilha();
+    await cache.gravar('regras:v1', { lista }, 600);
+    return (memo.regras = lista);
+  }
+  async function lerRegrasDaPlanilha() {
     if (!(await P.existe(CFG.ABA_REGRAS))) return (memo.regras = null);
     const v = await P.ler(CFG.ABA_REGRAS, 'A1:Z');
     if (v.length < 2) return (memo.regras = []);
@@ -399,6 +407,7 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     })).filter((r) => r.codigo).sort((a, b) => a.ordem - b.ordem || a.linha - b.linha));
   }
   async function criarAbaRegras() {
+    await cache.gravar('regras:v1', null, 1).catch(() => {});
     if (await P.existe(CFG.ABA_REGRAS)) {
       const v = await P.ler(CFG.ABA_REGRAS, 'A2:A');
       if (v.length) return 'A aba "' + CFG.ABA_REGRAS + '" já tem regras — nada foi alterado.';
@@ -409,6 +418,14 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
 
   /* ---------- classificação manual ---------- */
   async function lerManual() {
+    const c = await cache.ler('manual:v1');
+    if (c) return c;
+    const m = await lerManualDaPlanilha();
+    await cache.gravar('manual:v1', m, 600);
+    return m;
+  }
+  const esquecerManual = () => cache.gravar('manual:v1', null, 1).catch(() => {});
+  async function lerManualDaPlanilha() {
     if (!(await P.existe(CFG.ABA_MANUAL))) return {};
     const v = await lerTudo(CFG.ABA_MANUAL, 6);
     const m = {};
@@ -431,6 +448,7 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     else if (antes && antes[2].trim() === linha[2]) linha[5] = antes[5].trim();
     if (alvo) await P.atualizar(CFG.ABA_MANUAL, 'A' + alvo, [linha]);
     else await P.anexar(CFG.ABA_MANUAL, [linha]);
+    await esquecerManual();
     return { ok: true, quem: linha[4], regraConferida: linha[5] };
   }
 
@@ -446,7 +464,7 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     for (const r of await lerTudo(CFG.ABA_MANUAL, 6)) if (diaDe(r[0]) === dia && r[2].trim()) ja.add(r[1].trim());
     const novos = ids.filter((id) => !ja.has(id));
     const linhas = novos.map((id) => [dia, id, classificacao, String(raciocinio || '').trim(), quem, '']);
-    if (linhas.length) await P.anexar(CFG.ABA_MANUAL, linhas);
+    if (linhas.length) { await P.anexar(CFG.ABA_MANUAL, linhas); await esquecerManual(); }
     return { gravados: novos, pulados: ids.length - novos.length, quem };
   }
 
@@ -668,12 +686,50 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     return { dia: out.dia, n: out.pacotes.length, segundos: out.segundos, avisos: out.avisos };
   }
 
+  /* ---------- carga rápida (07/12): tudo num pedido só; a tela guarda e filtra sozinha ---------- */
+  /** Deixa o dia mais leve para a tela: sem a "chave" de cada bipe (a tela refaz) e sem campos vazios. */
+  function enxugar(d) {
+    for (const p of (d && d.pacotes) || []) {
+      for (const e of p.eventos || []) {
+        delete e.chave;
+        for (const k of Object.keys(e.dados || {})) if (e.dados[k] === '') delete e.dados[k];
+      }
+    }
+    return d;
+  }
+  const diaPronto = async (dia) => enxugar(await marcarTipos(await dadosDoDia(dia, false)));
+  /** Responsáveis de todos os dias + colaboradores (a tela monta qualquer dia sozinha). */
+  async function respTodos() {
+    const [mapa, colaboradoresLista, tipos] = await Promise.all([mapaResponsaveis(), colaboradores(), tiposColaboradores()]);
+    return { mapa, colaboradores: colaboradoresLista, tipos };
+  }
+  /** Primeira abertura: lista de dias, o dia pedido, classificações, regras e responsáveis — tudo junto. */
+  async function carga(diaPedido) {
+    const dias = await listarDias(false);
+    const dia = (dias.find((d) => d.dia === diaDe(diaPedido)) || dias[0] || {}).dia || null;
+    const [dados, manual, regrasLista, resp] = await Promise.all([dia ? diaPronto(dia) : null, lerManual(), lerRegras(), respTodos()]);
+    return { servidor: 6, dias, dia, dados, manual, regras: regrasLista, resp, url: P.url, versao: (await cache.ler('versao')) || { geradoEm: 0 } };
+  }
+  /** Vários dias de uma vez (pré-carga em segundo plano). Para antes de 40 s; os que faltarem a tela pede de novo. */
+  async function variosDias(lista, comExtras) {
+    const t0 = Date.now(), out = {}, faltam = [];
+    for (const d of (Array.isArray(lista) ? lista : []).slice(0, 15)) {
+      if (Date.now() - t0 > 40000) { faltam.push(d); continue; }
+      try { out[d] = await diaPronto(d); } catch (e) { out[d] = { erro: e.message }; }
+    }
+    const extras = comExtras ? await Promise.all([listarDias(false), lerManual(), lerRegras(), respTodos()]) : null;
+    return { dias: out, faltam, ...(extras ? { lista: extras[0], manual: extras[1], regras: extras[2], resp: extras[3] } : {}) };
+  }
+
   /* ---------- funções chamadas pela tela (mesmos nomes do antigo Apps Script) ---------- */
   return {
     painelListarDias: (forcar) => listarDias(!!forcar),
     /** Barato: só lê no cache quando foi a última preparação (a tela confere a cada 1 min). */
     painelVersao: async () => (await cache.ler('versao')) || { geradoEm: 0, dias: [] },
     prepararRecentes,
+    painelCarga: async (dia) => JSON.stringify(await carga(dia)),
+    painelVariosDias: async (lista, comExtras) => JSON.stringify(await variosDias(lista, !!comExtras)),
+    painelRespTodos: async () => respTodos(),
     painelDadosDoDia: async (dia, forcar) => {
       const d = await marcarTipos(await dadosDoDia(dia, !!forcar));
       const [manual, regras] = await Promise.all([lerManual(), lerRegras()]);

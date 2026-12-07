@@ -303,47 +303,135 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   function prepararPacotes(dados, regras) {
     return dados.pacotes.map((p) => {
       p.inicio = new Date(p.inicio); p.fim = new Date(p.fim);
-      p.eventos.forEach((e) => { e.quando = new Date(e.t); });
+      p.eventos.forEach((e) => { e.quando = new Date(e.t); if (!e.chave) e.chave = e.fonte + '|' + e.t + '|' + e.texto; });
       p.ancora = p.eventos.find((e) => e.chave === p.ancora) || null;
       try { p.regra = window.REGRAS.classificar(p, regras); } catch (e) { p.regra = { resultado: 'Regra em aberto', codigo: '', regra: '', detalhe: 'Erro nas regras: ' + e.message }; }
       return p;
     });
   }
 
-  async function atualizar(forcar) {
-    if (S.carregando) return;
-    S.carregando = true; S.forcando = !!forcar; status('load');
+  /* ---------- dados guardados na tela (07/12/2026) ----------
+     Cada dia é buscado UMA vez e fica guardado aqui; trocar de dia, de filtro ou de aba usa o que já está na tela.
+     Na 1ª abertura vem tudo num pedido só (painelCarga) e, logo depois, os outros dias são baixados em segundo plano.
+     Quando a planilha recebe dados novos (versão), só os dias que mudaram são buscados de novo, sem travar a tela. */
+  S.memDias = {}; S.prontos = {}; S.respTodos = null; S.carregado = false; S.regrasTxt = null;
+  function aplicarExtras(r) {
+    if (!r) return;
+    if (r.servidor) S.servidor = r.servidor;
+    if (r.url) { S.url = r.url; $('#lnkPlanilha').href = S.url; }
+    const lista = r.lista || r.dias;
+    if (Array.isArray(lista)) { S.dias = lista; desenharDias(); }
+    if (r.manual) S.manual = r.manual;
+    if ('regras' in r) {
+      const txt = JSON.stringify(r.regras);
+      if (txt !== S.regrasTxt) { S.regrasTxt = txt; S.abaRegras = Array.isArray(r.regras); S.regras = window.REGRAS.montar(r.regras); S.prontos = {}; }
+    }
+    if (r.resp) S.respTodos = r.resp;
+  }
+  /** Responsáveis de um dia, montados na tela a partir de todos os dias (mesmo formato de antes). */
+  function respDoDia(dia) {
+    const T = S.respTodos; if (!T) return null;
+    const mapa = T.mapa[dia] || (T.mapa[dia] = {});
+    const tem = (d) => Object.values(T.mapa[d] || {}).some(Boolean);
+    const ant = Object.keys(T.mapa).filter((d) => d !== dia && tem(d) && dataDe(d) < dataDe(dia)).sort((x, y) => dataDe(y) - dataDe(x))[0];
+    return { dia, ilhas: Object.keys(mapa).sort(), mapa, anterior: ant ? { dia: ant, mapa: T.mapa[ant] } : null, colaboradores: T.colaboradores || [], tipos: T.tipos || {} };
+  }
+  /** Alguém digitando num campo da tela? Então não redesenha agora (para não perder o que está sendo escrito). */
+  const digitando = () => { const a = document.activeElement; return !!(a && $('#conteudo').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+
+  async function carregarInicio() {
+    S.carregando = true; status('load');
+    try {
+      const h = decodeURIComponent(location.hash.slice(1));
+      const r = JSON.parse(await chamar('painelCarga', h || S.dia || ''));
+      aplicarExtras(r);
+      S.versaoVista = Number(r.versao && r.versao.geradoEm) || 0;
+      if (r.dia && r.dados) S.memDias[r.dia] = r.dados;
+      S.dia = r.dia; desenharDias();
+      S.carregado = true;
+    } catch (e) {
+      console.error(e);
+      aviso('Não foi possível carregar: ' + (e && e.message ? e.message : e), true); status('erro');
+      return;
+    } finally { S.carregando = false; }
+    await mostrar();
+    preCarregar();
+  }
+  /** Baixa em segundo plano os dias que ainda não estão na tela (5 por pedido). */
+  async function preCarregar() {
+    if (S.preCarregando) return;
+    S.preCarregando = true;
+    try {
+      let falta = S.dias.map((d) => d.dia).filter((d) => !S.memDias[d]).slice(0, 62);
+      while (falta.length) {
+        const lote = falta.slice(0, 5);
+        const r = JSON.parse(await chamar('painelVariosDias', lote, false));
+        Object.keys(r.dias || {}).forEach((d) => { if (!r.dias[d].erro) { S.memDias[d] = r.dias[d]; delete S.prontos[d]; } });
+        falta = falta.filter((d) => !S.memDias[d] && !lote.includes(d)).concat(r.faltam || []);
+      }
+    } catch (e) { console.warn('pré-carga', e); } finally { S.preCarregando = false; }
+  }
+  /** Mostra o dia escolhido: do que já está na tela; se ainda não estiver, busca só ele. */
+  async function mostrarDia() {
+    if (!S.dia) { aviso('Ainda não há faltantes na aba Aduana.'); S.pacotes = []; render(); status('ok'); return; }
+    if (!S.memDias[S.dia]) {
+      const alvo = S.dia;
+      S.carregando = true; status('load');
+      try {
+        const r = JSON.parse(await chamar('painelVariosDias', [alvo], false));
+        Object.keys(r.dias || {}).forEach((d) => { if (!r.dias[d].erro) S.memDias[d] = r.dias[d]; else if (d === alvo) throw new Error(r.dias[d].erro); });
+      } finally { S.carregando = false; }
+      if (S.dia !== alvo) return mostrarDia(); // trocou de dia enquanto buscava
+      if (!S.memDias[alvo]) throw new Error('o servidor demorou para preparar ' + alvo + '; tente de novo em instantes.');
+    }
+    const d = S.memDias[S.dia];
+    S.pacotes = S.prontos[S.dia] || (S.prontos[S.dia] = prepararPacotes(JSON.parse(JSON.stringify(d)), S.regras));
+    S.avisos = d.avisos || []; S.segundos = d.segundos; S.geradoEm = new Date(d.geradoEm);
+    S.planilhaNova = !!d.planilhaNova;
+    S.foto = d.foto || null; // dia guardado como FOTO no app
+    S.resp = respDoDia(S.dia);
+    desenharModo();
+    if (S.vistosAntes === null) { S.vistosAntes = lerVistos(); if (!S.vistosAntes) salvarVistos(); }
+    S.ultima = new Date(); aviso(''); render(); status('ok');
+  }
+  async function mostrar() {
     try {
       if (S.aba === 'responsaveis') { await carregarRespAba(); S.ultima = new Date(); S.geradoEm = null; aviso(''); render(); status('ok'); return; }
-      S.dias = await chamar('painelListarDias', !!forcar);
-      if (!S.dias.length) { aviso('Ainda não há faltantes na aba Aduana.'); S.dia = null; S.pacotes = []; render(); return; }
-      if (!S.dia || !S.dias.some((d) => d.dia === S.dia)) {
-        const h = decodeURIComponent(location.hash.slice(1));
-        S.dia = (S.dias.find((d) => d.dia === h) || S.dias[0]).dia;
+      if (!S.carregado) return carregarInicio();
+      if (S.modo !== 'dia') {
+        S.carregando = true; status('load');
+        try { desenharModo(); await carregarPeriodo(); } finally { S.carregando = false; }
+        S.ultima = new Date(); aviso(''); render(); status('ok'); return;
       }
-      desenharDias();
-      if (S.modo !== 'dia') { await carregarPeriodo(); S.ultima = new Date(); aviso(''); render(); status('ok'); return; }
-      const r = JSON.parse(await chamar('painelDadosDoDia', S.dia, !!forcar));
-      S.abaRegras = Array.isArray(r.regras); S.regras = window.REGRAS.montar(r.regras);
-      S.pacotes = prepararPacotes(r.dados, S.regras); S.manual = r.manual || {}; S.servidor = r.servidor || 1; S.avisos = r.dados.avisos || []; S.url = r.url; S.segundos = r.dados.segundos;
-      S.geradoEm = new Date(r.dados.geradoEm);
-      S.planilhaNova = !!r.dados.planilhaNova;
-      S.foto = r.dados.foto || null; // dia arquivado da planilha, aberto pela FOTO guardada no app (25/11/2026)
-      $('#lnkPlanilha').href = S.url;
-      S.resp = null;
-      if (S.servidor >= 3) { try { S.resp = JSON.parse(await chamar('painelResponsaveis', S.dia, true)); } catch (e) { console.warn(e); } }
-      desenharModo();
-      if (S.vistosAntes === null) { S.vistosAntes = lerVistos(); if (!S.vistosAntes) salvarVistos(); }
-      S.ultima = new Date();
-      aviso('');
-      render(); status('ok');
+      await mostrarDia();
     } catch (e) {
       console.error(e);
       aviso('Não foi possível atualizar: ' + (e && e.message ? e.message : e) + (S.pacotes.length ? ' Mantendo os últimos dados.' : ''), true);
       status('erro');
-    } finally {
-      S.carregando = false;
     }
+  }
+  // nome antigo, usado em vários lugares da tela
+  const atualizar = () => (S.carregando ? Promise.resolve() : mostrar());
+  /** Busca de novo, em segundo plano, os dias que mudaram (+ classificações, regras e responsáveis). */
+  async function renovar(dias) {
+    if (S.renovando) return;
+    if (!S.carregado) { // conta só com "Responsáveis por ilha": renova os responsáveis
+      if (!S.respTodos || digitando()) return;
+      try { S.respTodos = await chamar('painelRespTodos'); if (S.aba === 'responsaveis') { S.respAba = respDoDia(S.respDia); montarLinhas(); render(); } } catch (e) { console.warn('renovar', e); }
+      return;
+    }
+    S.renovando = true;
+    try {
+      const lista = [...new Set((dias || []).concat(S.dia ? [S.dia] : []))].filter(Boolean);
+      const r = JSON.parse(await chamar('painelVariosDias', lista, true));
+      aplicarExtras(r);
+      Object.keys(r.dias || {}).forEach((d) => { if (!r.dias[d].erro) { S.memDias[d] = r.dias[d]; delete S.prontos[d]; } });
+      if (!S.dias.some((d) => d.dia === S.dia) && S.dias.length) { S.dia = S.dias[0].dia; desenharDias(); }
+      preCarregar();
+      if (digitando()) { S.redesenharDepois = true; return; }
+      if (S.aba === 'responsaveis') { S.respAba = respDoDia(S.respDia); montarLinhas(); render(); }
+      else if (S.modo === 'dia') await mostrarDia();
+    } catch (e) { console.warn('renovar', e); } finally { S.renovando = false; }
   }
 
   /* ---------- bipes novos (desde a última visita, guardado neste navegador) ---------- */
@@ -649,10 +737,13 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
   async function carregarRespAba() {
     if (!S.respDia) S.respDia = dmyD(new Date());
-    if (!S.respAba || S.respAba.dia !== S.respDia) $('#conteudo').innerHTML = esqueletoResp();
     const t0 = Date.now();
     try {
-      S.respAba = JSON.parse(await chamar('painelResponsaveis', S.respDia, true));
+      if (!S.respTodos) { // 1ª vez: busca todos os dias de uma vez; depois trocar de dia aqui é instantâneo
+        $('#conteudo').innerHTML = esqueletoResp();
+        S.respTodos = await chamar('painelRespTodos');
+      }
+      S.respAba = respDoDia(S.respDia);
       S.respSeg = (Date.now() - t0) / 1000;
       S.respErro = '';
       if (S.servidor < 3) S.servidor = 3;
@@ -773,8 +864,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     $('#controlesFaltantes').hidden = S.aba !== 'faltantes';
     if (S.aba === 'faltantes') desenharModo();
     if (S.aba === 'responsaveis' && S.dia && !S.respDia) S.respDia = dmyD(new Date());
-    $('#conteudo').innerHTML = '';
-    atualizar(false);
+    if (!S.carregado && S.aba === 'faltantes') $('#conteudo').innerHTML = '';
+    atualizar();
   }
 
   /* ---------- tela ---------- */
@@ -1048,18 +1139,20 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   $('#perDe').onchange = mudouPeriodo; $('#perAte').onchange = mudouPeriodo;
   $('#btnVisto').onclick = () => { salvarVistos(); S.vistosAntes = lerVistos(); render(); };
   addEventListener('pagehide', salvarVistos);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) salvarVistos(); else if (S.aba === 'faltantes') atualizar(false); });
-  setInterval(() => { if (!document.hidden && S.aba === 'faltantes') atualizar(false); }, CONFIG.ATUALIZAR_MIN * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) salvarVistos(); else conferirVersao(); });
+  // a cada 5 min busca de novo o dia na tela e as classificações (pega o que outras pessoas salvaram), sem travar
+  setInterval(() => { if (!document.hidden) renovar([]); }, CONFIG.ATUALIZAR_MIN * 60 * 1000);
+  document.addEventListener('focusout', () => { setTimeout(() => { if (S.redesenharDepois && !digitando()) { S.redesenharDepois = false; S.aba === 'responsaveis' ? (montarLinhas(), render()) : mostrarDia(); } }, 300); });
   // A planilha avisa o servidor quando recebe dados novos e ele já deixa os dias recentes prontos ("versão").
   // A tela só confere a versão (rápido) e, se mudou, recarrega o dia — que já vem pronto do cache.
   S.versaoVista = null;
   async function conferirVersao() {
-    if (document.hidden || S.aba !== 'faltantes' || S.carregando) return;
+    if (document.hidden || (!S.carregado && !S.respTodos)) return;
     try {
       const v = await chamar('painelVersao');
       const g = Number(v && v.geradoEm) || 0;
       if (S.versaoVista === null) { S.versaoVista = g; return; }
-      if (g > S.versaoVista) { S.versaoVista = g; atualizar(false); }
+      if (g > S.versaoVista) { S.versaoVista = g; renovar(v.dias || []); } // só os dias que mudaram, em segundo plano
     } catch (e) { console.warn('versão', e); }
   }
   setInterval(conferirVersao, CONFIG.VERSAO_SEG * 1000);

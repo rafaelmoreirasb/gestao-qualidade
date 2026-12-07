@@ -42,10 +42,10 @@ function nivelFaltantes(usuario, parte) {
   return n === 'editar' || n === 'ver' ? n : null;
 }
 // Qual parte cada função usa. painelVersao e painelResponsaveis (só leitura) valem para qualquer uma das duas.
-const PARTE_DA_FUNCAO = { painelSalvarResponsavel: 'responsaveis', painelVersao: 'qualquer', painelResponsaveis: 'qualquer' };
+const PARTE_DA_FUNCAO = { painelSalvarResponsavel: 'responsaveis', painelVersao: 'qualquer', painelResponsaveis: 'qualquer', painelRespTodos: 'qualquer' };
 const FUNCOES = ['painelListarDias', 'painelVersao', 'painelDadosDoDia', 'painelSalvarClassificacao', 'painelSalvarClassificacaoLote', 'painelResumoPeriodo',
   'painelResponsaveis', 'painelSalvarResponsavel', 'painelPreencherResumo', 'painelCriarAbaRegras',
-  'painelArquivoInfo', 'painelArquivoDias', 'painelFotoArquivo'];
+  'painelArquivoInfo', 'painelArquivoDias', 'painelFotoArquivo', 'painelCarga', 'painelVariosDias', 'painelRespTodos'];
 // Planilha de dados nova (07/12/2026): "Projeto_Faltante_Aduana" (Aduana, Conteinerização, Carrinho, Problem Solving).
 // Para voltar a ler tudo da Base SSP53, crie no Vercel a variável FALTANTES_PLANILHA_DADOS com o valor: nao
 const PLANILHA_DADOS = process.env.FALTANTES_PLANILHA_DADOS || '1EBVBzbLFPNnAQoyxMQyCxRBpPWbsKIU-QF9Y5bvFlZc';
@@ -60,6 +60,7 @@ function idPlanilha(x) {
   return id;
 }
 
+const LOGINS = new Map(); // token (resumo) -> { usuario, ate }
 let regrasTexto = null;
 function regras() {
   if (regrasTexto == null) regrasTexto = fs.readFileSync(path.join(__dirname, '..', 'js', 'faltantes-regras.js'), 'utf8');
@@ -88,7 +89,16 @@ module.exports = async function handler(req, res) {
     }
 
     const tokenUsuario = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const usuario = await sb.usuarioDoToken(tokenUsuario);
+    // (07/12) login conferido uma vez a cada 2 min por servidor "quente" (antes: 2 consultas ao Supabase a cada clique)
+    const crypto2 = require('crypto');
+    const kTok = crypto2.createHash('sha256').update(tokenUsuario).digest('base64');
+    let usuario = null;
+    const guardado = LOGINS.get(kTok);
+    if (guardado && guardado.ate > Date.now()) usuario = guardado.usuario;
+    else {
+      usuario = await sb.usuarioDoToken(tokenUsuario);
+      if (usuario) { LOGINS.set(kTok, { usuario, ate: Date.now() + 120000 }); if (LOGINS.size > 200) LOGINS.delete(LOGINS.keys().next().value); }
+    }
     if (!usuario) return responder(401, { erro: 'Entre no app de novo (sessão expirada).' });
     const nF = nivelFaltantes(usuario, 'faltantes'), nR = nivelFaltantes(usuario, 'responsaveis');
     if (!nF && !nR) return responder(403, { erro: 'Sua conta não tem acesso à aba Faltante Aduana.' });
