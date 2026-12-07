@@ -210,7 +210,10 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   planilha apaga o carrinho depois de 48 h, a conta fica guardada no Supabase na 1ª vez que o dia é calculado.
 - **Resultado de cada faltante** (no dia e no período): uma barra por resultado, dividida em Sorting (cinza) e Volumoso
   (amarelo), com os números; clicar na barra filtra a tabela.
-- **Período** (De/Até) pela aba Resumo diário (planilha nova); mostra o resultado por tipo de erro (sem a evolução por dia).
+- **Período** (De/Até): montado na tela com os dias já carregados (os que faltarem são buscados). Mostra os mesmos indicadores,
+  o resultado por tipo de erro, os erros por responsável e por ilha, Classificar rota inteira (grava dia a dia) e o mesmo
+  **Pacote a pacote** do dia, acumulando todos os dias do período (coluna Dia; clicar no dia abre só aquele dia; mostra até
+  600 linhas, o resto pela busca ou pelos filtros). O "bipe novo" (amarelo) fica só no modo Um dia.
 - **Foto do dia**: dia encerrado é guardado no Supabase; se um dia sair da planilha, abre pela foto ("📷 Foto do dia").
 - **Responsáveis por ilha**: ilhas + **Funções do dia** (Bipagem, Indução, Tracionando, 5S, Gemba, PS, Assistente,
   Coordenador; "+ Acrescentar"), etiqueta DHL/Diarista/Full, "Copiar do dia anterior" e **📋 Copiar para o WhatsApp**

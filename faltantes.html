@@ -449,7 +449,9 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     if (!S.pacotes.length) return;
     try { localStorage.setItem(chaveVistos(), JSON.stringify(S.pacotes.flatMap((p) => p.eventos.map((e) => p.id + '|' + e.chave)))); } catch (e) {}
   }
-  const ehNovo = (p, e) => !!S.vistosAntes && !S.vistosAntes.has(p.id + '|' + e.chave);
+  const ehNovo = (p, e) => S.modo === 'dia' && !!S.vistosAntes && !S.vistosAntes.has(p.id + '|' + e.chave); // "bipe novo" só no modo Um dia
+  /** Chave do pacote na tela: no período o mesmo shipment pode aparecer em mais de um dia. */
+  const chaveP = (p) => (S.modo === 'dia' ? p.id : p.dia.replace(/\//g, '') + '-' + p.id);
 
   /* ---------- classificação manual ---------- */
   async function salvar(p, campo, valor, st) {
@@ -462,7 +464,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       novo.quem = r.quem; if (r.regraConferida !== undefined) novo.regraConferida = r.regraConferida;
       S.manual[p.dia + '|' + p.id] = novo;
       render();
-      const s2 = document.getElementById('st-' + campo + '-' + p.id); if (s2) s2.textContent = 'Salvo';
+      const s2 = document.getElementById('st-' + campo + '-' + chaveP(p)); if (s2) s2.textContent = 'Salvo';
     } catch (e) {
       st.textContent = 'Não salvou: ' + (e && e.message ? e.message : e); st.classList.add('err');
     }
@@ -523,12 +525,20 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const n = Math.round((b - a) / 86400000) + 1;
     return [dmyD(a), dmyD(b), 'de ' + dmyD(a).slice(0, 5) + ' até ' + dmyD(b).slice(0, 5) + ' (' + n + ' dia' + (n === 1 ? '' : 's') + ')'];
   }
+  /** Período (07/12): junta os pacotes dos dias entre De e Até, com os dias que a tela já guardou (busca os que faltarem). */
   async function carregarPeriodo() {
     const iv = intervalo();
-    if (!iv) { S.periodo = { linhas: [], rot: 'escolha o primeiro e o último dia', vazio: true }; return; }
-    const r = JSON.parse(await chamar('painelResumoPeriodo', iv[0], iv[1]));
-    S.diasResumo = Object.keys(r.diasNoResumo || {});
-    S.periodo = { linhas: r.linhas, rot: iv[2], ini: iv[0], fim: iv[1] };
+    if (!iv) { S.periodo = { pacotes: [], rot: 'escolha o primeiro e o último dia', vazio: true }; return; }
+    const a = dataDe(iv[0]), b = dataDe(iv[1]);
+    const dias = S.dias.map((d) => d.dia).filter((d) => dataDe(d) >= a && dataDe(d) <= b);
+    const falta = dias.filter((d) => !S.memDias[d]);
+    for (let i = 0; i < falta.length; i += 5) {
+      const r = JSON.parse(await chamar('painelVariosDias', falta.slice(i, i + 5), false));
+      Object.keys(r.dias || {}).forEach((d) => { if (!r.dias[d].erro) S.memDias[d] = r.dias[d]; });
+    }
+    const ok = dias.filter((d) => S.memDias[d]);
+    const pacotes = ok.flatMap((d) => S.prontos[d] || (S.prontos[d] = prepararPacotes(JSON.parse(JSON.stringify(S.memDias[d])), S.regras)));
+    S.periodo = { pacotes, dias: ok, rot: iv[2], ini: iv[0], fim: iv[1], faltamDias: dias.length - ok.length };
     S.geradoEm = new Date();
   }
 
@@ -586,15 +596,21 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (x.partes || [[x.n, cor]]).map(([v, c]) => '<span class="fill" style="display:inline-block;width:' + (100 * v / Math.max(1, max)) + '%;background:' + c + '"></span>').join('') +
       '</span><span class="n">' + fmt(x.n) + '</span></button>').join('') + '</div>';
   }
+  /** Período (07/12): mesmas partes do dia, com os pacotes de todos os dias do período ("Pacote a pacote" acumulado). */
   function renderPeriodo() {
     const m = $('#conteudo');
-    const P = S.periodo || { linhas: [] };
-    const Ltodas = P.linhas;
-    const L = Ltodas.filter(doTipo);
-    const dias = [...new Set(L.map((l) => l.dia))].sort((a, b) => dataDe(a) - dataDe(b));
+    const ae = document.activeElement, aid = ae && ae.id, aval = ae && 'value' in ae ? ae.value : null, apos = ae && ae.selectionStart;
+    const P = S.periodo || { pacotes: [] };
+    const todos = P.pacotes || [];
+    const ps = todos.filter(doTipo);
+    // cada pacote com o resultado final (manual vence a regra), a ilha e o responsável do dia dele
+    const L = ps.map((p) => { const il = ilhaDe(p.rota); return { p, dia: p.dia, id: p.id, rota: p.rota, ilha: il, responsavel: respDe(p), resultado: resultado(p), manual: !!((manualDe(p) || {}).classificacao), tipo: p.tipo }; });
+    const dias = [...new Set(L.map((l) => l.dia))];
     const nErr = L.filter((l) => ehErroCont(l.resultado)).length;
     const nAb = L.filter((l) => /em aberto/i.test(l.resultado)).length;
     const nMan = L.filter((l) => l.manual).length;
+    const nConf = ps.filter(conflito).length;
+    if (!nConf) S.soConflitos = false;
     // por ilha e por responsável (só erros de conteinerização)
     const erros = L.filter((l) => cobravel(l) && ehErroCont(l.resultado));
     const conta = (fn) => { const c = new Map(); erros.forEach((l) => { const k = fn(l); c.set(k, (c.get(k) || 0) + 1); }); return [...c.entries()].sort((a, b) => b[1] - a[1]); };
@@ -603,40 +619,52 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       const ls = erros.filter((l) => (l.responsavel || 'Sem responsável cadastrado') === k);
       return { nome: k, n, sub: 'ilhas ' + [...new Set(ls.map((l) => l.ilha))].join(', ') + ' · dias ' + [...new Set(ls.map((l) => l.dia.slice(0, 5)))].join(', ') };
     });
+    // tabela: mesmo filtro e busca do dia
     const q = norm(S.buscaPer);
-    const tab = L.filter((l) => (!S.filtroPer || norm(l.resultado) === norm(S.filtroPer)) && (!q || norm([l.id, l.rota, l.ilha, l.responsavel, l.resultado, l.dia].join(' ')).includes(q)))
-      .sort((a, b) => dataDe(b.dia) - dataDe(a.dia) || Number(ehErroCont(b.resultado)) - Number(ehErroCont(a.resultado)) || String(a.rota).localeCompare(String(b.rota)));
-    const semDados = !L.length;
-    const faltam = P.faltamNoResumo || 0;
-    m.innerHTML = indicadores(Ltodas, 'no período ' + (P.rot || '')) + chipsTipo(Ltodas) +
-      '<p class="lead">Período: <b>' + esc(P.rot || '') + '</b>' + (P.ini ? ' (' + esc(P.ini) + ' a ' + esc(P.fim) + ')' : '') + ' · <b>' + fmt(dias.length) + '</b> dia' + (dias.length === 1 ? '' : 's') + ' com dados. ' +
-      'Os dados vêm da aba <b>Resumo diário</b> (o resultado final já considera a sua classificação manual). Na tabela, clique no dia para abrir o detalhe com a linha do tempo.</p>' +
-      (faltam ? '<p class="msg">Ainda faltam <b>' + fmt(faltam) + '</b> dia(s) para entrar no resumo; eles entram sozinhos na próxima atualização.</p>' : '') +
-      (semDados ? '<p class="msg">Nenhum faltante neste período na aba Resumo diário. ' + (P.vazio ? 'Escolha o primeiro e o último dia.' : 'O resumo começa nos dias que estavam na planilha quando o painel foi atualizado.') + '</p>' : '') +
+    const visiveis = ps.filter((p) => (!S.soConflitos || conflito(p)) && (!S.filtroPer || norm(resultado(p)) === norm(S.filtroPer)) &&
+        (!q || norm(p.dia + ' ' + p.id + ' ' + p.rota + ' ' + p.rep + ' ' + respDe(p) + ' ' + resultado(p) + (p.carrinho ? ' ' + p.carrinho.auditor + ' ' + p.carrinho.gaiola : '')).includes(q)))
+      .sort((a, b) => (Number(conflito(b)) - Number(conflito(a))) || dataDe(b.dia) - dataDe(a.dia) || resultado(a).localeCompare(resultado(b)) || a.rota.localeCompare(b.rota) || a.id.localeCompare(b.id));
+    const LIMITE = 600; // a tabela fica pesada com muitos pacotes: mostra os primeiros e pede filtro/busca
+    m.innerHTML = indicadores(todos, 'no período ' + (P.rot || '')) + chipsTipo(todos) +
+      (nConf ? '<div class="msg err aviso-conflito"><b>' + fmt(nConf) + (nConf > 1 ? ' pacotes têm' : ' pacote tem') + ' conflito entre a sua classificação e uma regra.</b> Para cada um, escolha qual manter. <button type="button" id="btnConflitos">' + (S.soConflitos ? 'Mostrar todos' : 'Mostrar só os conflitos') + '</button></div>' : '') +
+      '<p class="lead">Período: <b>' + esc(P.rot || '') + '</b>' + (P.ini ? ' (' + esc(P.ini) + ' a ' + esc(P.fim) + ')' : '') + ' · <b>' + fmt(dias.length) + '</b> dia' + (dias.length === 1 ? '' : 's') + ' com faltantes. ' +
+      'É o mesmo "Pacote a pacote" do dia, juntando todos os dias do período; clique no dia de um pacote para abrir só aquele dia.</p>' +
+      (P.faltamDias ? '<p class="msg">' + fmt(P.faltamDias) + ' dia(s) do período ainda não carregaram; eles entram sozinhos na próxima atualização.</p>' : '') +
+      (!todos.length ? '<p class="msg">' + (P.vazio ? 'Escolha o primeiro e o último dia.' : 'Nenhum faltante neste período.') + '</p>' : '') +
       '<section class="tiles">' +
         tile('Faltantes', L.length, 'no período') +
         tile('Média por dia', dias.length ? Math.round(L.length / dias.length) : 0, 'faltantes por dia com dados') +
         tile('Erros de conteinerização', nErr, L.length ? Math.round(100 * nErr / L.length) + '% dos faltantes' : '—', nErr ? 'bad' : '') +
         tile('Regra em aberto', nAb, 'sem classificação') +
         tile('Classificados por você', nMan, 'classificação manual', 'man') +
+        tile('Para decidir', nConf, nConf ? 'sua classificação × regra' : 'nenhum conflito', nConf ? 'bad' : '') +
       '</section>' +
       '<section class="card"><h2>Resultado de cada faltante no período</h2>' + barrasResultado(L.map((l) => ({ res: l.resultado, tipo: l.tipo })), S.filtroPer) + '</section>' +
       '<div class="duas">' +
-        '<section class="card"><h2>Erros de conteinerização por responsável' + (temTipo(Ltodas) ? ' (volumoso)' : '') + '</h2><p class="note">Quem estava responsável pela ilha (letra da rota) no dia do erro — aba <b>Responsáveis</b>.</p>' + (porResp.length ? barrasSimples(porResp, Math.max(1, ...porResp.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
-        '<section class="card"><h2>Erros de conteinerização por ilha' + (temTipo(Ltodas) ? ' (volumoso)' : '') + '</h2>' + (porIlha.length ? barrasSimples(porIlha, Math.max(1, ...porIlha.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
+        '<section class="card"><h2>Erros de conteinerização por responsável' + (temTipo(todos) ? ' (volumoso)' : '') + '</h2><p class="note">Quem estava responsável pela ilha (letra da rota) no dia do erro — aba <b>Responsáveis</b>.</p>' + (porResp.length ? barrasSimples(porResp, Math.max(1, ...porResp.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
+        '<section class="card"><h2>Erros de conteinerização por ilha' + (temTipo(todos) ? ' (volumoso)' : '') + '</h2>' + (porIlha.length ? barrasSimples(porIlha, Math.max(1, ...porIlha.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
       '</div>' +
-      '<section class="card" id="tabPer"><div class="tools"><h2>Pacotes do período' + (S.filtroPer ? ' · ' + esc(S.filtroPer) + ' <button type="button" class="chip" id="limparPer">Mostrar todos</button>' : '') + '</h2><input id="buscaPer" type="search" placeholder="Buscar shipment, rota, ilha, responsável…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"></div>' +
-        '<div class="scroll"><table><thead><tr><th>Dia</th><th>Shipment</th><th>Rota</th><th>Ilha</th><th>Responsável da ilha</th><th>Resultado</th></tr></thead><tbody>' +
-        (tab.length ? tab.slice(0, 1500).map((l) => '<tr><td class="mono"><a href="#" data-abre="' + l.dia + '">' + esc(l.dia.slice(0, 5)) + '</a></td><td class="mono">' + esc(l.id) + pillTipo(l) + '</td><td class="mono">' + esc(l.rota) + '</td><td class="mono">' + esc(l.ilha) + '</td><td>' + (l.responsavel ? esc(l.responsavel) : '<span class="sub">—</span>') + '</td><td class="res">' + esc(l.resultado) + (l.manual ? '<span class="pill man">manual</span>' : '') + (cobravel(l) && ehErroCont(l.resultado) && l.responsavel ? '<span class="sub">cobrar: ' + esc(l.responsavel) + '</span>' : '') + '</td></tr>').join('') : '<tr><td colspan="6" class="empty">Nenhum pacote.</td></tr>') +
-        '</tbody></table></div>' + (tab.length > 1500 ? '<p class="note">Mostrando os 1.500 primeiros. Use a busca.</p>' : '') + '</section>';
+      cartaoRota() +
+      '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><input id="buscaPer" type="search" placeholder="Buscar dia, shipment, rota, rep, responsável, auditor, gaiola…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"></div>' +
+        '<p class="note">Mostrando <b>' + esc(S.soConflitos ? 'só os conflitos' : (S.filtroPer || 'todos os resultados')) + '</b> · ' + fmt(visiveis.length) + ' pacotes de ' + fmt(dias.length) + ' dia' + (dias.length === 1 ? '' : 's') +
+          ((S.filtroPer || S.soConflitos) ? ' · <button type="button" class="chip" id="limparPer">Mostrar todos</button>' : '') + ' · Nas duas últimas colunas você classifica: salva sozinho ao sair do campo.</p>' +
+        '<div class="scroll"><table><thead><tr><th>Dia</th><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
+        (visiveis.length ? visiveis.slice(0, LIMITE).map(linhaPacote).join('') : '<tr><td colspan="7" class="empty">Nenhum pacote.</td></tr>') +
+        '</tbody></table></div>' + (visiveis.length > LIMITE ? '<p class="note">Mostrando os ' + fmt(LIMITE) + ' primeiros de ' + fmt(visiveis.length) + '. Clique numa barra de resultado, escolha Volumoso/Sorting ou use a busca para ver os outros.</p>' : '') + '</section>' +
+      cartaoRegrasPeriodo(ps);
     ligarTipos(m);
-    const abrir = (d) => { S.modo = 'dia'; S.dia = d; $('#selModo').value = 'dia'; desenharModo(); S.pacotes = []; S.vistosAntes = null; atualizar(false); window.scrollTo(0, 0); };
-    m.querySelectorAll('[data-dia]').forEach((b) => { b.onclick = () => abrir(b.dataset.dia); });
-    m.querySelectorAll('.row[data-r]').forEach((b) => { b.onclick = () => { S.filtroPer = S.filtroPer && norm(S.filtroPer) === norm(b.dataset.r) ? null : b.dataset.r; renderPeriodo(); if (S.filtroPer) $('#tabPer').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
-    const lp = $('#limparPer'); if (lp) lp.onclick = () => { S.filtroPer = null; renderPeriodo(); };
+    const abrir = (d) => { S.modo = 'dia'; S.dia = d; $('#selModo').value = 'dia'; desenharModo(); desenharDias(); S.pacotes = []; S.vistosAntes = null; atualizar(false); window.scrollTo(0, 0); };
     m.querySelectorAll('[data-abre]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); abrir(a.dataset.abre); }; });
-    const bx = $('#buscaPer'); let tm; bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.buscaPer = bx.value; const pos = bx.selectionStart; renderPeriodo(); const nb = $('#buscaPer'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (e) {} }, 250); };
+    m.querySelectorAll('.row[data-r]').forEach((b) => { b.onclick = () => { S.filtroPer = S.filtroPer && norm(S.filtroPer) === norm(b.dataset.r) ? null : b.dataset.r; renderPeriodo(); if (S.filtroPer) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } }; });
+    const lp = $('#limparPer'); if (lp) lp.onclick = () => { S.filtroPer = null; S.soConflitos = false; renderPeriodo(); };
+    const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtroPer = null; renderPeriodo(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const bx = $('#buscaPer'); let tm; bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.buscaPer = bx.value; renderPeriodo(); }, 250); };
+    ligarTabela(m, ps);
+    ligarRota(ps);
+    const dr = $('#regras'); if (dr) dr.ontoggle = () => { S.regrasAbertas = dr.open; };
+    if (aid) { const el = document.getElementById(aid); if (el) { if (aval != null && el.value !== aval) el.value = aval; el.focus(); try { if (apos != null) el.setSelectionRange(apos, apos); } catch (e) {} } }
   }
+  const cartaoRegrasPeriodo = (ps) => { const guardado = S.pacotes; S.pacotes = ps; try { return cartaoRegras().replace('Pacotes hoje', 'Pacotes no período'); } finally { S.pacotes = guardado; } };
 
   /* ---------- Volumoso × Sorting (coluna Tipo_pacote da Aduana) ---------- */
   const temTipo = (arr) => arr.some((x) => x.tipo);
@@ -657,7 +685,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 
   /* ---------- responsáveis por ilha ---------- */
   const ilhaDe = (rota) => { const mm = String(rota || '').trim().toUpperCase().match(/^([A-Z]+)\d/); return mm ? mm[1] : ''; };
-  const respDe = (p) => (S.resp && S.resp.mapa[ilhaDe(p.rota)]) || '';
+  const respDe = (p) => { const R = S.modo === 'dia' ? S.resp : respDoDia(p.dia); return (R && R.mapa[ilhaDe(p.rota)]) || ''; };
+  const temResp = () => !!(S.modo === 'dia' ? S.resp : S.respTodos);
   const LINHAS_INICIAIS = 6;
 
   /** Aba Faltantes: só o resumo dos erros de conteinerização do dia por responsável (o preenchimento fica na aba Responsáveis). */
@@ -933,18 +962,22 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     m.querySelectorAll('.row[data-r]').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
     const l = $('#limpar'); if (l) l.onclick = () => { S.filtro = null; S.soConflitos = false; render(); };
     const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtro = null; render(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    m.querySelectorAll('[data-acao]').forEach((b) => { b.onclick = () => decidir(porIdC.get(b.dataset.id), b.dataset.acao, b); });
-    const porIdC = new Map(ps.map((p) => [p.id, p]));
     const bx = $('#busca'); let tm;
     bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.busca = bx.value; render(); }, 250); };
-    const porId = new Map(ps.map((p) => [p.id, p]));
-    m.querySelectorAll('[data-campo]').forEach((el) => {
-      el.onchange = () => { const p = porId.get(el.dataset.id); salvar(p, el.dataset.campo, el.value.trim(), document.getElementById('st-' + el.dataset.campo + '-' + p.id)); };
-    });
+    ligarTabela(m, ps);
     ligarRota(ps);
     const dr = $('#regras'); if (dr) dr.ontoggle = () => { S.regrasAbertas = dr.open; };
     const ir = $('#irResp'); if (ir) ir.onclick = (e) => { e.preventDefault(); S.respDia = S.dia; trocarAba('responsaveis'); };
     if (aid) { const el = document.getElementById(aid); if (el) { if (aval != null && el.value !== aval) el.value = aval; el.focus(); try { if (apos != null) el.setSelectionRange(apos, apos); } catch (e) {} } }
+  }
+
+  /** Liga a tabela Pacote a pacote (classificação, raciocínio e conflitos) — no dia e no período. */
+  function ligarTabela(m, ps) {
+    const porId = new Map(ps.map((p) => [chaveP(p), p]));
+    m.querySelectorAll('[data-acao]').forEach((b) => { b.onclick = () => decidir(porId.get(b.dataset.id), b.dataset.acao, b); });
+    m.querySelectorAll('[data-campo]').forEach((el) => {
+      el.onchange = () => { const p = porId.get(el.dataset.id); salvar(p, el.dataset.campo, el.value.trim(), document.getElementById('st-' + el.dataset.campo + '-' + chaveP(p))); };
+    });
   }
 
   /* Lista das regras em uso (vem da aba Regras) e quantos pacotes do dia caíram em cada uma. */
@@ -973,7 +1006,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const novos = p.eventos.filter((e) => ehNovo(p, e)).length;
     const conf = conflito(p);
     const caixa = conf ? '<div class="conflito"><b>Conflito:</b> você classificou <b>' + esc(man.classificacao) + '</b>. A regra' + (p.regra.codigo ? ' <b>' + esc(p.regra.codigo) + '</b>' : '') + ' agora diz <b>' + esc(p.regra.resultado) + '</b>. Qual manter?' +
-      '<span class="botoes"><button type="button" data-acao="manter" data-id="' + p.id + '">Manter a minha</button><button type="button" class="usar" data-acao="regra" data-id="' + p.id + '">Usar a regra</button></span><span class="st"></span></div>' : '';
+      '<span class="botoes"><button type="button" data-acao="manter" data-id="' + chaveP(p) + '">Manter a minha</button><button type="button" class="usar" data-acao="regra" data-id="' + chaveP(p) + '">Usar a regra</button></span><span class="st"></span></div>' : '';
     const concorda = temMan && p.regra.codigo && norm(p.regra.resultado) === norm(man.classificacao); // manual e regra dizem o mesmo
     const res = '<td class="res">' + esc(resultado(p)) + (temMan ? '<span class="pill man">manual</span>' : '') + (concorda ? '<span class="pill ok">regra ✓</span>' : '') + (conf ? '<span class="pill sem">conflito</span>' : '') + caixa +
       (concorda ? '<span class="sub">Regra ' + esc(p.regra.codigo) + ' concorda</span>' : '') +
@@ -983,29 +1016,33 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (!temMan && !p.regra.codigo && p.regra.detalhe ? '<span class="sub">' + esc(p.regra.detalhe) + '</span>' : '') +
       (temMan && man.quem ? '<span class="sub">por ' + esc(man.quem) + '</span>' : '') + '</td>';
     const tl = p.eventos.length ? '<ol>' + p.eventos.map((e) => '<li class="' + (ehNovo(p, e) ? 'novo ' : '') + (e === p.ancora ? 'ancora' : '') + '"><span class="q">' + curto(e.quando) + '</span><span class="src ' + e.fonte + '">' + esc(NOMES[e.fonte] || e.fonte) + '</span><span>' + (e === p.ancora ? '<span class="pill ini">início</span> ' : '') + esc(e.texto) + '</span></li>').join('') + '</ol>' : '<span class="sub">Nenhum registro na janela.</span>';
-    const ed = '<td class="ed"><input type="text" id="c-' + p.id + '" data-id="' + p.id + '" data-campo="classificacao" list="lista-res" placeholder="Escolha ou escreva" value="' + esc(man.classificacao || '') + '" aria-label="Classificação de ' + p.id + '"><span class="st" id="st-classificacao-' + p.id + '"></span>' +
-      '<textarea id="r-' + p.id + '" data-id="' + p.id + '" data-campo="raciocinio" placeholder="O que você viu para chegar nessa classificação" aria-label="Raciocínio de ' + p.id + '">' + esc(man.raciocinio || '') + '</textarea><span class="st" id="st-raciocinio-' + p.id + '"></span></td>';
-    return '<tr><td class="mono">' + esc(p.id) + pillTipo(p) + (novos ? '<span class="pill novo">' + novos + ' novo' + (novos > 1 ? 's' : '') + '</span>' : '') +
+    const k = chaveP(p);
+    const ed = '<td class="ed"><input type="text" id="c-' + k + '" data-id="' + k + '" data-campo="classificacao" list="lista-res" placeholder="Escolha ou escreva" value="' + esc(man.classificacao || '') + '" aria-label="Classificação de ' + p.id + '"><span class="st" id="st-classificacao-' + k + '"></span>' +
+      '<textarea id="r-' + k + '" data-id="' + k + '" data-campo="raciocinio" placeholder="O que você viu para chegar nessa classificação" aria-label="Raciocínio de ' + p.id + '">' + esc(man.raciocinio || '') + '</textarea><span class="st" id="st-raciocinio-' + k + '"></span></td>';
+    return '<tr>' + (S.modo === 'dia' ? '' : '<td class="mono"><a href="#" data-abre="' + p.dia + '" title="Abrir o dia">' + esc(p.dia.slice(0, 5)) + '</a></td>') + '<td class="mono">' + esc(p.id) + pillTipo(p) + (novos ? '<span class="pill novo">' + novos + ' novo' + (novos > 1 ? 's' : '') + '</span>' : '') +
       (p.temSorting ? '' : '<span class="pill sem">sem sorting no dia</span>') + (p.janelaFechada ? '' : '<span class="pill aberta">janela aberta até ' + curto(p.fim) + '</span>') + '</td>' +
       '<td class="rota"><b>' + esc(p.rota) + '</b><span class="sub">' + esc(String(p.horaAduana).slice(0, 5)) + ' · ' + esc(p.rep) + '</span>' +
-        (S.resp && ilhaDe(p.rota) ? '<span class="sub">Ilha ' + esc(ilhaDe(p.rota)) + ' · ' + (respDe(p) ? 'resp.: <b>' + esc(respDe(p)) + '</b>' : 'sem responsável') + '</span>' : '') +
-        (S.resp && cobravel(p) && ehErroCont(resultado(p)) && respDe(p) ? '<span class="pill sem" style="margin-left:0">cobrar: ' + esc(respDe(p)) + '</span>' : '') + (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
+        (temResp() && ilhaDe(p.rota) ? '<span class="sub">Ilha ' + esc(ilhaDe(p.rota)) + ' · ' + (respDe(p) ? 'resp.: <b>' + esc(respDe(p)) + '</b>' : 'sem responsável') + '</span>' : '') +
+        (temResp() && cobravel(p) && ehErroCont(resultado(p)) && respDe(p) ? '<span class="pill sem" style="margin-left:0">cobrar: ' + esc(respDe(p)) + '</span>' : '') + (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
       celulaCarrinho(p) + res + '<td class="tl">' + tl + '</td>' + ed + '</tr>';
   }
   /* ---------- classificar uma rota inteira (25/11/2026) ---------- */
   // Grava a mesma classificação em todos os faltantes do dia daquela rota. Pacote que você já classificou fica como está.
   // Segue os mesmos filtros da tabela (25/11/2026): barra de "Resultado de cada faltante", Tipo e "só conflitos".
-  const noFiltroRota = (p) => doTipo(p) && (!S.soConflitos || conflito(p)) && (!S.filtro || norm(resultado(p)) === norm(S.filtro));
-  function pacotesDaRota(rota) { return S.pacotes.filter((p) => p.rota === rota && noFiltroRota(p)); }
+  // No período (07/12) vale para todos os dias do período.
+  const pacotesTela = () => (S.modo === 'dia' ? S.pacotes : ((S.periodo && S.periodo.pacotes) || []));
+  const filtroTela = () => (S.modo === 'dia' ? S.filtro : S.filtroPer);
+  const noFiltroRota = (p) => doTipo(p) && (!S.soConflitos || conflito(p)) && (!filtroTela() || norm(resultado(p)) === norm(filtroTela()));
+  function pacotesDaRota(rota) { return pacotesTela().filter((p) => p.rota === rota && noFiltroRota(p)); }
   function rotuloFiltroRota() {
     const f = [];
-    if (S.soConflitos) f.push('só conflitos'); else if (S.filtro) f.push(S.filtro);
-    if (S.tipo && S.tipo !== 'todos' && temTipo(S.pacotes)) f.push(S.tipo);
+    if (S.soConflitos) f.push('só conflitos'); else if (filtroTela()) f.push(filtroTela());
+    if (S.tipo && S.tipo !== 'todos' && temTipo(pacotesTela())) f.push(S.tipo);
     return f.join(' · ');
   }
   function cartaoRota() {
     const cont = new Map();
-    S.pacotes.filter(noFiltroRota).forEach((p) => { if (p.rota) cont.set(p.rota, (cont.get(p.rota) || 0) + 1); });
+    pacotesTela().filter(noFiltroRota).forEach((p) => { if (p.rota) cont.set(p.rota, (cont.get(p.rota) || 0) + 1); });
     const filtro = rotuloFiltroRota();
     if (!cont.size && !filtro) return '';
     const rotas = [...cont.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -1030,7 +1067,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       '<p class="st" id="rtSt"></p></section>';
   }
   function ligarRota() {
-    const lf = $('#rtLimpar'); if (lf) lf.onclick = () => { S.filtro = null; S.soConflitos = false; S.tipo = 'todos'; try { localStorage.setItem('pf-tipo', S.tipo); } catch (e) {} render(); };
+    const lf = $('#rtLimpar'); if (lf) lf.onclick = () => { S.filtro = null; S.filtroPer = null; S.soConflitos = false; S.tipo = 'todos'; try { localStorage.setItem('pf-tipo', S.tipo); } catch (e) {} render(); };
     const r = $('#rtRota'); if (!r) return;
     const sel = S.rotaInteira;
     r.onchange = () => { sel.rota = r.value; render(); };
@@ -1049,8 +1086,14 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     if (!alvo.length || !sel.classificacao.trim()) return;
     b.disabled = true; st.textContent = 'Salvando ' + fmt(alvo.length) + ' pacotes…'; st.classList.remove('err');
     try {
-      const r = await chamar('painelSalvarClassificacaoLote', S.dia, alvo.map((p) => p.id), sel.classificacao.trim(), sel.raciocinio.trim());
-      (r.gravados || []).forEach((id) => { S.manual[S.dia + '|' + id] = { classificacao: sel.classificacao.trim(), raciocinio: sel.raciocinio.trim(), quem: r.quem, regraConferida: '' }; });
+      // grava dia a dia (no período a rota pode ter pacotes em vários dias)
+      const porDia = new Map(); alvo.forEach((p) => { if (!porDia.has(p.dia)) porDia.set(p.dia, []); porDia.get(p.dia).push(p.id); });
+      const r = { gravados: [], pulados: 0, quem: '' };
+      for (const [dia, ids] of porDia) {
+        const x = await chamar('painelSalvarClassificacaoLote', dia, ids, sel.classificacao.trim(), sel.raciocinio.trim());
+        (x.gravados || []).forEach((id) => { S.manual[dia + '|' + id] = { classificacao: sel.classificacao.trim(), raciocinio: sel.raciocinio.trim(), quem: x.quem, regraConferida: '' }; r.gravados.push(id); });
+        r.pulados += x.pulados || 0; r.quem = x.quem;
+      }
       const msg = fmt((r.gravados || []).length) + ' pacote' + ((r.gravados || []).length === 1 ? '' : 's') + ' da rota ' + sel.rota + ' classificado' + ((r.gravados || []).length === 1 ? '' : 's') + ' como "' + sel.classificacao.trim() + '"' + (r.pulados ? ' · ' + fmt(r.pulados) + ' já tinha' + (r.pulados === 1 ? '' : 'm') + ' classificação e ficou como estava' : '') + '.';
       S.rotaInteira = { rota: '', classificacao: '', raciocinio: '' };
       render();
