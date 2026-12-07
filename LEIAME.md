@@ -199,6 +199,27 @@ classificação manual e os responsáveis por ilha também são gravados lá.
 - **Volumoso × Sorting**: o pacote é Volumoso se o ID está na aba One Bipe. Há botões de filtro e uma etiqueta em cada pacote.
 - **Período** (desde 21/11/2026): **Um dia** ou **Escolher período** com **De** e **Até** (qualquer dia, ex.: de quarta a quarta), com dados da aba `Resumo diário`. Começa nos últimos 7 dias até o dia mais recente.
 - **Indicadores no topo** (sempre, no dia e no período, mudam com o filtro): **Total de faltantes**; rosca **Sorting × Volumoso** com o total no meio (e "Sem tipo" quando houver); **Quem errou: DHL · Diaristas · Full** (reservado: aguardando definir como atribuir o erro; a aba Colaboradores já tem a coluna Tipo).
+- **Planilha de dados nova** (desde 07/12/2026): o painel lê Aduana (aba **Aduana/Auditoria**), Histórico (aba
+  **Conteinerização**), **Auditoria de Carrinho** e Problem Solving (aba **Solução de Problema**) da planilha
+  **Projeto_Faltante_Aduana** (ID no `api/faltantes.js`; compartilhada como Leitor com a conta de serviço), que é pequena
+  (alimentada pelo BigQuery e limpa sozinha). Volumoso × Sorting vem da coluna Tipo_pacote da Aduana (não usa mais a One
+  Bipe). Rota do painel = Gaiola + "_" + Ciclo (ex.: J11_PM1). Base Inventário, Direcionamento Manual, Regras,
+  Classificação manual, Responsáveis, Resumo diário e Colaboradores continuam na Base SSP53. Como a planilha nova apaga o
+  carrinho depois de 48 h, a conta da gaiola fica guardada no Supabase (cache, 180 dias) na primeira vez que o dia é
+  calculado. Para voltar a ler tudo da Base SSP53: variável FALTANTES_PLANILHA_DADOS = nao no Vercel.
+  **A base nova começa em 01/12/2026** (novembro não entra): a lista de dias e o período só mostram de 01/12 em diante, o
+  resumo do período fica na aba **Resumo diário (planilha nova)** da Base SSP53 e o quadro de recuperar novembro não aparece.
+  **Atualização automática:** o script da planilha nova (`apps-script/projeto-faltante-aduana/codigo-v7.gs`) avisa o app
+  quando entra dado novo (Aduana, Conteinerização, Solução de Problema ou Carrinho); o app recalcula os dias recentes e o
+  painel aberto se atualiza em até 1 min. Precisa das propriedades APP_URL e FALTANTES_SEGREDO nesse script.
+- **Foto do dia** (desde 25/11/2026): a planilha guarda só 15 dias, mas o painel guarda uma **foto** de cada dia encerrado
+  (janela de 48 h de todos os pacotes fechada) no Supabase, tabela `faltantes_foto` (`sql/020_faltantes_foto.sql`), para
+  sempre. A foto é tirada sozinha a cada aviso da planilha (até 2 dias por aviso) e regravada sempre que o dia é recalculado
+  enquanto ainda está na planilha. A lista "Dia analisado" junta os dias da aba Aduana com os dias que só têm foto (marcados
+  "· foto"); ao abrir um deles aparece o aviso "📷 Foto do dia". Filtros, tabela, regras, classificação manual e rota inteira
+  funcionam igual (as classificações continuam na aba Classificação manual). Card **Recuperar dias arquivados
+  (Administrador)**, no fim da página: com os links dos arquivos "Arquivo Faltantes AAAA-MM" e "Arquivo Histórico AAAA-MM
+  (quinzena)" (compartilhados como Leitor com a conta de serviço), monta a foto dos dias que já tinham saído da planilha.
 - **Classificar rota inteira** (desde 25/11/2026): quadro acima da tabela Pacote a pacote. Escolha a rota (com a quantidade de
   faltantes do dia), a classificação e o raciocínio e clique em Aplicar: todos os faltantes do dia daquela rota recebem a mesma
   classificação na aba Classificação manual (uma linha por pacote, gravadas de uma vez). Pacote que você já classificou fica como
@@ -222,7 +243,7 @@ classificação manual e os responsáveis por ilha também são gravados lá.
 - **Atualiza sozinho quando a planilha recebe dados novos:** depois de importar (relatórios, Inventário, Histórico,
   Direcionamento ou Torre), o Apps Script da Base SSP53 avisa o app (`relAvisarApp`, com a senha `FALTANTES_SEGREDO`); o app
   recalcula os 3 dias mais recentes e a tela aberta confere a cada 1 min se há versão nova e recarrega sozinha (os dados
-  aparecem 1 a 2 min depois da importação). Além disso, recarrega a cada 5 min. O botão **Atualizar agora** relê a planilha.
+  aparecem 1 a 2 min depois da importação). Além disso, recarrega a cada 5 min. (Desde 07/12/2026 não tem mais o botão Atualizar agora: a atualização é só automática.)
 - Para achar um dia, o app lê a coluna de data e depois **só os blocos de linhas daquele dia** (as abas não ficam em ordem
   de data, porque cada importação vai para o fim).
 
