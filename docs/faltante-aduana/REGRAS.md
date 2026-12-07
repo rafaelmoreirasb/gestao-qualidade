@@ -41,6 +41,10 @@ Regras iniciais mandadas pelo Rafael em 08/11/2026. Todas exigem que o pacote te
 e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote do painel. Ordem = a que o Rafael mandou
 (muda na aba `Regras`).
 
+> **Atenção (07/12/2026):** a Torre de Aduana está desativada desde 06/11/2026 e o painel não lê mais essa aba. Por isso
+> **R01, R03 e R04 não disparam** hoje. Para voltar a usá-las, elas precisam ser reescritas sem a Torre (decisão do Rafael).
+> O "Histórico" das regras é a aba **Conteinerização** da planilha Projeto_Faltante_Aduana.
+
 | Ordem | Código | Pergunta (se SIM, o pacote para aqui) | Resultado | Abas usadas |
 |---|---|---|---|---|
 | 1 | R01 | Bipado no Histórico e encontrado na Torre **A mais em outra rota**? | Erro de Conteinerização | Histórico, Torre Aduana, Aduana |

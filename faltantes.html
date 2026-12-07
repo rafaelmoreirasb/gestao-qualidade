@@ -122,7 +122,7 @@
   td.car .pill { margin-left: 0; }
   .aviso-foto { background: var(--amarelo-claro); border: 1px solid var(--amarelo); color: var(--preto); }
   .src.historico { color: var(--preto); } .src.aduana { color: var(--vermelho); } .src.carrinho { color: var(--ambar); }
-  .src.ps { color: #5A3E8C; } .src.inventario { color: var(--verde); } .src.torre, .src.direcionamento { color: var(--cinza-apagado); }
+  .src.ps { color: #5A3E8C; } .src.inventario { color: var(--verde); } .src.direcionamento { color: var(--cinza-apagado); }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-left: 4px; vertical-align: 1px; border: 1px solid currentColor; }
   .pill.man { color: var(--preto); background: var(--amarelo); border-color: var(--amarelo); }
   .pill.novo { color: var(--preto); background: var(--amarelo-claro); border-color: var(--amarelo); }
@@ -259,7 +259,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 <script>
 (() => {
   const CONFIG = { ATUALIZAR_MIN: 5, VERSAO_SEG: 60, JANELA_HORAS: 48 };
-  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', torre: 'Torre', direcionamento: 'Direcionamento' };
+  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', direcionamento: 'Direcionamento' };
   const SUGESTOES = ['Erro de conteinerização', 'Erro de conteinerização + erro na auditoria', 'Erro na puxada', 'Erro de puxada, etiqueta blanca',
     'Erro de aduana', 'Pacote Avariado', 'Pacote perdido', 'Pacote Perdido Risco de Allowance', 'Pacote no inventário - deslocado - ok'];
 
@@ -271,7 +271,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   const curto = (d) => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' ' + hm(d);
   const fmt = (n) => Number(n).toLocaleString('pt-BR');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /** Chama o servidor (api/faltantes.js no Vercel) com o login do app. Devolve o mesmo que o antigo Apps Script. */
+  /** Chama o servidor (api/faltantes.js no Vercel) com o login do app. */
   // Fase 11: conta com a aba em "Ver" consulta tudo, mas não salva (o servidor confere também).
   // Desde 25/11/2026 são duas permissões: "faltantes" (sub-aba Faltantes) e "responsaveis" (sub-aba Responsáveis por ilha).
   // Os níveis são lidos DEPOIS que o app termina de carregar o perfil (ver "iniciar", no fim). Antes disso a página
@@ -280,7 +280,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   const appPai = () => { try { const w = window.parent; return w && w !== window && typeof w.gqNivelAba === 'function' ? w : null; } catch (e) { return null; } };
   const perfilPronto = () => { const w = appPai(); try { return !w || typeof w.gqPerfilPronto !== 'function' || w.gqPerfilPronto(); } catch (e) { return true; } };
   const lerNiveis = () => { const w = appPai(); ['faltantes', 'responsaveis'].forEach((k) => { try { NIVEL[k] = w ? w.gqNivelAba(k) : 'editar'; } catch (e) { NIVEL[k] = 'editar'; } }); };
-  const GRAVA = { painelSalvarClassificacao: 'faltantes', painelSalvarClassificacaoLote: 'faltantes', painelPreencherResumo: 'faltantes', painelCriarAbaRegras: 'faltantes', painelSalvarResponsavel: 'responsaveis' };
+  const GRAVA = { painelSalvarClassificacao: 'faltantes', painelSalvarClassificacaoLote: 'faltantes', painelSalvarResponsavel: 'responsaveis' };
   const chamar = async (fn, ...args) => {
     if (GRAVA[fn] && NIVEL[GRAVA[fn]] !== 'editar') throw new Error('sua conta só pode ver esta parte.');
     const cliente = window.parent && window.parent.gqSb;
@@ -293,13 +293,13 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   };
 
   /* ---------- estado ---------- */
-  const S = { dias: [], dia: null, pacotes: [], manual: {}, filtro: null, busca: '', vistosAntes: null, carregando: false, ultima: null, avisos: [], url: '', segundos: 0, regras: [], abaRegras: true, servidor: 1, soConflitos: false, tipo: (() => { try { return localStorage.getItem('pf-tipo') || 'todos'; } catch (e) { return 'todos'; } })(),
+  const S = { dias: [], dia: null, pacotes: [], manual: {}, filtro: null, busca: '', vistosAntes: null, carregando: false, ultima: null, avisos: [], url: '', segundos: 0, regras: [], abaRegras: true, soConflitos: false, tipo: (() => { try { return localStorage.getItem('pf-tipo') || 'todos'; } catch (e) { return 'todos'; } })(),
     modo: 'dia', perDe: '', perAte: '', regrasAbertas: false, periodo: null, resp: null, buscaPer: '', diasResumo: [],
     aba: 'faltantes', respDia: '', respAba: null, respSeg: null, respLinhas: [], respErro: '' };
   const manualDe = (p) => S.manual[p.dia + '|' + p.id] || S.manual['*|' + p.id] || null;
   const resultado = (p) => { const m = manualDe(p); return m && m.classificacao ? m.classificacao : p.regra.resultado; };
 
-  /* ---------- dados (vêm do servidor: Painel.gs) ---------- */
+  /* ---------- dados (vêm do servidor: api/faltantes.js) ---------- */
   function prepararPacotes(dados, regras) {
     return dados.pacotes.map((p) => {
       p.inicio = new Date(p.inicio); p.fim = new Date(p.fim);
@@ -317,7 +317,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   S.memDias = {}; S.prontos = {}; S.respTodos = null; S.carregado = false; S.regrasTxt = null;
   function aplicarExtras(r) {
     if (!r) return;
-    if (r.servidor) S.servidor = r.servidor;
     if (r.url) { S.url = r.url; $('#lnkPlanilha').href = S.url; }
     const lista = r.lista || r.dias;
     if (Array.isArray(lista)) { S.dias = lista; desenharDias(); }
@@ -387,7 +386,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const d = S.memDias[S.dia];
     S.pacotes = S.prontos[S.dia] || (S.prontos[S.dia] = prepararPacotes(JSON.parse(JSON.stringify(d)), S.regras));
     S.avisos = d.avisos || []; S.segundos = d.segundos; S.geradoEm = new Date(d.geradoEm);
-    S.planilhaNova = !!d.planilhaNova;
     S.foto = d.foto || null; // dia guardado como FOTO no app
     S.resp = respDoDia(S.dia);
     desenharModo();
@@ -461,14 +459,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
 
   /* ---------- conflito: sua classificação × regra ---------- */
-  // "Regra conferida" = resultado de regra que você já viu e decidiu NÃO usar. Vem da planilha (Painel.gs novo)
-  // ou, com o Painel.gs antigo, fica guardado só neste navegador.
-  function conferidasLocais() { try { return JSON.parse(localStorage.getItem('pf-conferidas') || '{}'); } catch (e) { return {}; } }
-  function conferidaDe(p) {
-    const man = manualDe(p) || {};
-    if (S.servidor >= 2) return man.regraConferida || '';
-    return conferidasLocais()[p.dia + '|' + p.id] || '';
-  }
+  // "Regra conferida" = resultado de regra que você já viu e decidiu NÃO usar (coluna da aba Classificação manual).
+  const conferidaDe = (p) => (manualDe(p) || {}).regraConferida || '';
   function conflito(p) {
     const man = manualDe(p);
     if (!man || !man.classificacao) return false;
@@ -484,12 +476,9 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       if (acao === 'regra') {
         await chamar('painelSalvarClassificacao', p.dia, p.id, '', man.raciocinio || '');
         S.manual[chave] = Object.assign({}, man, { classificacao: '' });
-      } else if (S.servidor >= 2) {
+      } else {
         const r = await chamar('painelSalvarClassificacao', p.dia, p.id, man.classificacao, man.raciocinio || '', p.regra.resultado);
         S.manual[chave] = Object.assign({}, man, { regraConferida: r.regraConferida || p.regra.resultado });
-      } else {
-        const c = conferidasLocais(); c[chave] = p.regra.resultado;
-        try { localStorage.setItem('pf-conferidas', JSON.stringify(c)); } catch (e) {}
       }
       render();
     } catch (e) {
@@ -504,9 +493,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   const dmyD = (d) => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
   /** Período (21/11): "Um dia" ou "Escolher período" com De/Até (qualquer dia, ex.: de quarta a quarta). */
   function desenharModo() {
-    const nova = S.servidor >= 3;
-    $('#selModo').disabled = !nova;
-    $('#selModo').title = nova ? '' : 'Atualize o servidor do painel para ver o período';
     if (S.modo !== 'dia' && S.modo !== 'periodo') S.modo = 'periodo';
     $('#selModo').value = S.modo;
     $('#lblDia').hidden = S.modo !== 'dia';
@@ -653,7 +639,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 
   /** Aba Faltantes: só o resumo dos erros de conteinerização do dia por responsável (o preenchimento fica na aba Responsáveis). */
   function cartaoResponsaveis() {
-    if (S.servidor < 3) return '<p class="note">Para ver o período e os responsáveis por ilha, atualize o servidor do painel (api/faltantes.js).</p>';
     if (!S.resp) return '';
     const erros = S.pacotes.filter((p) => doTipo(p) && cobravel(p) && ehErroCont(resultado(p)));
     const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
@@ -746,7 +731,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       S.respAba = respDoDia(S.respDia);
       S.respSeg = (Date.now() - t0) / 1000;
       S.respErro = '';
-      if (S.servidor < 3) S.servidor = 3;
     } catch (e) {
       S.respAba = null;
       const msg = String(e && e.message ? e.message : e);
@@ -901,7 +885,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (nConf ? '<div class="msg err aviso-conflito"><b>' + fmt(nConf) + (nConf > 1 ? ' pacotes têm' : ' pacote tem') + ' conflito entre a sua classificação e uma regra.</b> Para cada um, escolha qual manter. <button type="button" id="btnConflitos">' + (S.soConflitos ? 'Mostrar todos' : 'Mostrar só os conflitos') + '</button></div>' : '') +
       indicadores(S.pacotes, 'em ' + S.dia) +
       chipsTipo(S.pacotes) +
-      (S.foto ? '<div class="msg aviso-foto">📷 <b>Foto do dia</b> — este dia já saiu da planilha (foi arquivado no Drive). O painel mostra a foto guardada em ' +
+      (S.foto ? '<div class="msg aviso-foto">📷 <b>Foto do dia</b> — este dia já saiu da planilha. O painel mostra a foto guardada em ' +
         esc(new Date(S.foto.geradoEm).toLocaleString('pt-BR').slice(0, 17)) + (S.foto.origem ? ' (' + esc(S.foto.origem) + ')' : '') + '. Filtros, classificação e regras funcionam normalmente.</div>' : '') +
       '<p class="lead">Em <b>' + esc(S.dia) + '</b> a aduana teve <b>' + fmt(ps.length) + '</b> pacotes faltantes' + (S.tipo && S.tipo !== 'todos' && temTipo(S.pacotes) ? ' (' + esc(S.tipo) + ')' : '') + '. A linha do tempo de cada um começa no <b>sorting</b> (primeiro bipe do pacote no dia na aba Histórico) e vai até ' + CONFIG.JANELA_HORAS + ' h depois; passado esse prazo, não entra mais nada.' +
       (nSem ? ' <b>' + fmt(nSem) + '</b> não tiveram bipe no Histórico no dia (a linha do tempo começa à 00:00).' : '') +
@@ -926,7 +910,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '<div class="scroll"><table><thead><tr><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
         (visiveis.length ? visiveis.map(linhaPacote).join('') : '<tr><td colspan="6" class="empty">Nenhum pacote.</td></tr>') +
         '</tbody></table></div></section>' +
-      cartaoRegras() + (S.planilhaNova ? '' : cartaoArquivo()); // base nova (dez/2026): sem recuperar novembro
+      cartaoRegras();
 
     ligarTipos(m);
     m.querySelectorAll('.row').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
@@ -941,68 +925,18 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       el.onchange = () => { const p = porId.get(el.dataset.id); salvar(p, el.dataset.campo, el.value.trim(), document.getElementById('st-' + el.dataset.campo + '-' + p.id)); };
     });
     ligarRota(ps);
-    ligarArquivo();
     const dr = $('#regras'); if (dr) dr.ontoggle = () => { S.regrasAbertas = dr.open; };
     const ir = $('#irResp'); if (ir) ir.onclick = (e) => { e.preventDefault(); S.respDia = S.dia; trocarAba('responsaveis'); };
     if (aid) { const el = document.getElementById(aid); if (el) { if (aval != null && el.value !== aval) el.value = aval; el.focus(); try { if (apos != null) el.setSelectionRange(apos, apos); } catch (e) {} } }
   }
 
   /* Lista das regras em uso (vem da aba Regras) e quantos pacotes do dia caíram em cada uma. */
-  /* ---------- recuperar dias arquivados (só Administrador, 25/11/2026) ---------- */
-  // Lê os arquivos do Drive (Faltantes – Arquivo) junto com a Base SSP53 e guarda a FOTO de cada dia que saiu da planilha.
-  const ehAdmin = () => { try { return typeof window.parent.gqEhAdmin === 'function' ? window.parent.gqEhAdmin() : false; } catch (e) { return false; } };
-  function cartaoArquivo() {
-    if (!ehAdmin()) return '';
-    const A = S.arq || (S.arq = { falt: '', hist: '', dias: null, rodando: false, log: '', email: '' });
-    const lista = A.dias ? (A.dias.length ? '<table class="tr"><thead><tr><th>Dia</th><th>Faltantes</th><th>Foto</th></tr></thead><tbody>' +
-      A.dias.map((d) => '<tr><td>' + esc(d.dia) + '</td><td class="n">' + fmt(d.n) + '</td><td>' + (d.temFoto ? '✓ guardada' : d.erro ? '<span style="color:var(--vermelho)">' + esc(d.erro) + '</span>' : d.fazendo ? 'montando…' : '—') + '</td></tr>').join('') +
-      '</tbody></table>' : '<p class="empty">Nenhum dia com faltantes no arquivo.</p>') : '';
-    const falta = A.dias ? A.dias.filter((d) => !d.temFoto).length : 0;
-    return '<details class="card" id="arquivo"' + (S.arqAberto ? ' open' : '') + '><summary><h2 style="display:inline">Recuperar dias arquivados (Administrador)</h2></summary>' +
-      '<p class="note">Monta a <b>foto</b> dos dias que já saíram da planilha, lendo os arquivos da pasta <b>Faltantes – Arquivo</b> do Drive. ' +
-      'Os dias que ainda estão na Base SSP53 também entram (mesmo com os campos vazios). Antes, compartilhe os arquivos como <b>Leitor</b> com ' + (A.email ? '<b>' + esc(A.email) + '</b>' : 'a conta de serviço do app') + '. Faça isso uma vez; daqui para frente as fotos são tiradas sozinhas.</p>' +
-      '<div class="controls">' +
-        '<label style="flex:1;min-width:280px">Link do "Arquivo Faltantes AAAA-MM"<input type="text" id="arqFalt" value="' + esc(A.falt) + '" placeholder="https://docs.google.com/spreadsheets/d/…"></label>' +
-        '<label style="flex:1;min-width:280px">Links dos "Arquivo Histórico AAAA-MM (quinzena)" — pode colar mais de um, separados por espaço<input type="text" id="arqHist" value="' + esc(A.hist) + '" placeholder="https://docs.google.com/spreadsheets/d/… https://docs.google.com/spreadsheets/d/…"></label>' +
-      '</div><div class="controls">' +
-        '<button type="button" id="arqConferir"' + (A.rodando ? ' disabled' : '') + '>1. Conferir dias do arquivo</button>' +
-        '<button type="button" id="arqMontar"' + (A.rodando || !falta ? ' disabled' : '') + '>2. Montar ' + (falta ? fmt(falta) + ' foto' + (falta > 1 ? 's' : '') : 'fotos') + '</button>' +
-      '</div><p class="st" id="arqSt">' + esc(A.log) + '</p>' + lista + '</details>';
-  }
-  function ligarArquivo() {
-    const d = $('#arquivo'); if (!d) return;
-    const A = S.arq;
-    d.ontoggle = () => { S.arqAberto = d.open; if (d.open && !A.email) chamar('painelArquivoInfo').then((r) => { A.email = r.emailServico; render(); }).catch(() => {}); };
-    $('#arqFalt').oninput = (e) => { A.falt = e.target.value; };
-    $('#arqHist').oninput = (e) => { A.hist = e.target.value; };
-    $('#arqConferir').onclick = async () => {
-      A.rodando = true; A.log = 'Lendo o arquivo…'; render();
-      try { A.dias = await chamar('painelArquivoDias', A.falt, A.hist); A.log = fmt(A.dias.length) + ' dia(s) com faltantes no arquivo · ' + fmt(A.dias.filter((x) => !x.temFoto).length) + ' sem foto.'; }
-      catch (e) { A.log = 'Não deu: ' + (e && e.message ? e.message : e); }
-      A.rodando = false; render();
-    };
-    $('#arqMontar').onclick = async () => {
-      A.rodando = true; render();
-      const fila = A.dias.filter((x) => !x.temFoto);
-      let ok = 0;
-      for (const [i, x] of fila.entries()) {
-        x.fazendo = true; x.erro = ''; A.log = 'Montando ' + (i + 1) + ' de ' + fila.length + ': ' + x.dia + ' (cada dia leva até 1 minuto)…'; render();
-        try { await chamar('painelFotoArquivo', x.dia, A.falt, A.hist); x.temFoto = true; ok++; }
-        catch (e) { x.erro = e && e.message ? e.message : String(e); }
-        x.fazendo = false;
-      }
-      A.log = fmt(ok) + ' foto(s) guardada(s)' + (ok < fila.length ? ' · ' + fmt(fila.length - ok) + ' com erro (veja a lista; pode clicar de novo)' : '') + '. Os dias já aparecem na lista "Dia analisado".';
-      A.rodando = false;
-      try { S.dias = await chamar('painelListarDias', true); } catch (e) { /* fica a lista antiga */ }
-      desenharDias(); render();
-    };
-  }
   function cartaoRegras() {
     const cont = {};
     for (const p of S.pacotes.filter(doTipo)) if (p.regra.codigo) cont[p.regra.codigo] = (cont[p.regra.codigo] || 0) + 1;
     const link = S.url ? ' <a href="' + esc(S.url) + '" target="_blank" rel="noopener">Editar na planilha ↗</a>' : '';
     const nota = !S.abaRegras
-      ? 'A aba <b>Regras</b> ainda não existe na planilha. No Apps Script, rode a função <b>painelCriarAbaRegras</b> uma vez.'
+      ? 'A aba <b>Regras</b> não existe na planilha Base SSP53 — valem as regras padrão do painel.'
       : 'Na aba <b>Regras</b> você muda a ordem, liga/desliga (coluna Ligada: Sim/Não) e o texto do resultado. A regra é testada de cima para baixo; a primeira que bater classifica o pacote. O que nenhuma cobrir fica <b>Regra em aberto</b>.' + link;
     const linhas = S.regras.map((r) => '<tr' + (r.ligada && r.temLogica ? '' : ' class="off"') + '><td class="mono">' + esc(r.ordem || '') + '</td><td class="mono">' + esc(r.codigo) + '</td><td>' + esc(r.pergunta) +
       (r.observacao ? '<span class="sub">' + esc(r.observacao) + '</span>' : '') + '</td><td>' + esc(r.resultado) + '</td><td>' + (r.ligada ? 'Sim' : 'Não') +
@@ -1026,7 +960,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const concorda = temMan && p.regra.codigo && norm(p.regra.resultado) === norm(man.classificacao); // manual e regra dizem o mesmo
     const res = '<td class="res">' + esc(resultado(p)) + (temMan ? '<span class="pill man">manual</span>' : '') + (concorda ? '<span class="pill ok">regra ✓</span>' : '') + (conf ? '<span class="pill sem">conflito</span>' : '') + caixa +
       (concorda ? '<span class="sub">Regra ' + esc(p.regra.codigo) + ' concorda</span>' : '') +
-      (temMan && !conf && norm(p.regra.resultado) !== norm(man.classificacao) && !/em aberto/i.test(p.regra.resultado) ? '<span class="sub">Regra: ' + esc(p.regra.resultado) + ' (você decidiu manter a sua' + (S.servidor >= 2 ? '' : ' — salvo só neste navegador') + ')</span>' : '') +
+      (temMan && !conf && norm(p.regra.resultado) !== norm(man.classificacao) && !/em aberto/i.test(p.regra.resultado) ? '<span class="sub">Regra: ' + esc(p.regra.resultado) + ' (você decidiu manter a sua)</span>' : '') +
       // embaixo do resultado: só o número da regra (25/11); a pergunta completa fica em "Regras em uso"
       (!temMan && p.regra.codigo ? '<span class="sub">Regra ' + esc(p.regra.codigo) + '</span>' : '') +
       (!temMan && !p.regra.codigo && p.regra.detalhe ? '<span class="sub">' + esc(p.regra.detalhe) + '</span>' : '') +
@@ -1131,7 +1065,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
 
   /* ---------- eventos ---------- */
-  $('#rodape').textContent = 'Dados ao vivo da planilha "Base SSP53". Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
+  $('#rodape').textContent = 'Dados da planilha "Projeto_Faltante_Aduana" (inventário e direcionamento: "Base SSP53"). Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
   $('#selDia').onchange = (e) => { salvarVistos(); S.dia = e.target.value; S.vistosAntes = null; S.filtro = null; S.pacotes = []; try { history.replaceState(null, '', '#' + encodeURIComponent(S.dia)); } catch (x) {} atualizar(false); };
   document.querySelectorAll('#menu a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.aba !== S.aba) trocarAba(a.dataset.aba); }; });
   $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; desenharModo(); atualizar(false); };
