@@ -207,6 +207,11 @@ classificação manual e os responsáveis por ilha também são gravados lá.
   Classificação manual, Responsáveis, Resumo diário e Colaboradores continuam na Base SSP53. Como a planilha nova apaga o
   carrinho depois de 48 h, a conta da gaiola fica guardada no Supabase (cache, 180 dias) na primeira vez que o dia é
   calculado. Para voltar a ler tudo da Base SSP53: variável FALTANTES_PLANILHA_DADOS = nao no Vercel.
+  **A base nova começa em 01/12/2026** (novembro não entra): a lista de dias e o período só mostram de 01/12 em diante, o
+  resumo do período fica na aba **Resumo diário (planilha nova)** da Base SSP53 e o quadro de recuperar novembro não aparece.
+  **Atualização automática:** o script da planilha nova (`apps-script/projeto-faltante-aduana/codigo-v7.gs`) avisa o app
+  quando entra dado novo (Aduana, Conteinerização, Solução de Problema ou Carrinho); o app recalcula os dias recentes e o
+  painel aberto se atualiza em até 1 min. Precisa das propriedades APP_URL e FALTANTES_SEGREDO nesse script.
 - **Foto do dia** (desde 25/11/2026): a planilha guarda só 15 dias, mas o painel guarda uma **foto** de cada dia encerrado
   (janela de 48 h de todos os pacotes fechada) no Supabase, tabela `faltantes_foto` (`sql/020_faltantes_foto.sql`), para
   sempre. A foto é tirada sozinha a cada aviso da planilha (até 2 dias por aviso) e regravada sempre que o dia é recalculado

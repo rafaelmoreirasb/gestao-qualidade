@@ -330,6 +330,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       S.abaRegras = Array.isArray(r.regras); S.regras = window.REGRAS.montar(r.regras);
       S.pacotes = prepararPacotes(r.dados, S.regras); S.manual = r.manual || {}; S.servidor = r.servidor || 1; S.avisos = r.dados.avisos || []; S.url = r.url; S.segundos = r.dados.segundos;
       S.geradoEm = new Date(r.dados.geradoEm);
+      S.planilhaNova = !!r.dados.planilhaNova;
       S.foto = r.dados.foto || null; // dia arquivado da planilha, aberto pela FOTO guardada no app (25/11/2026)
       $('#lnkPlanilha').href = S.url;
       S.resp = null;
@@ -837,7 +838,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '<div class="scroll"><table><thead><tr><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
         (visiveis.length ? visiveis.map(linhaPacote).join('') : '<tr><td colspan="6" class="empty">Nenhum pacote.</td></tr>') +
         '</tbody></table></div></section>' +
-      cartaoRegras() + cartaoArquivo();
+      cartaoRegras() + (S.planilhaNova ? '' : cartaoArquivo()); // base nova (dez/2026): sem recuperar novembro
 
     ligarTipos(m);
     m.querySelectorAll('.row').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });

@@ -25,6 +25,8 @@ const CFG = {
   DIAS_RECENTES: 4,
   DIAS_CACHE_SEG: 300,      // lista de dias: 5 min
   PREPARAR_DIAS: 3,         // quando a planilha avisa que recebeu dados, recalcula os 3 dias mais recentes
+  INICIO_NOVA: '01/12/2026', // planilha nova: base começa do zero aqui (novembro não entra)
+  ABA_RESUMO_NOVA: 'Resumo diário (planilha nova)', // resumo do período da base nova (o antigo fica como está)
   GAIOLAS_SEG: 180 * 86400, // conta da gaiola guardada 180 dias (a planilha nova apaga o carrinho depois de 48 h)
   PREPARAR_TEMPO_MS: 40000, // ... sem passar de 40 s (o Vercel corta em 60)
   FOTOS_POR_AVISO: 2,       // a cada aviso da planilha, tira a foto de até 2 dias encerrados que ainda não têm foto
@@ -153,6 +155,8 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   const DADOS = dadosPlanilha ? comMemoria(dadosPlanilha) : null;
   // planilha nova ligada? (na recuperação de dias arquivados lê tudo do jeito antigo: Base SSP53 + arquivos)
   const NOVA = !!DADOS && !modoAntigo && !Object.keys(extras || {}).length;
+  const ABA_RESUMO = NOVA ? CFG.ABA_RESUMO_NOVA : CFG.ABA_RESUMO;
+  const INICIO = NOVA ? lerDataHora(CFG.INICIO_NOVA).getTime() : 0; // dias antes disso não aparecem na base nova
   const EXTRAS = {}; // fonte -> [planilha] lidas junto (recuperação dos arquivos)
   Object.keys(extras || {}).forEach((k) => { EXTRAS[k] = (extras[k] || []).filter(Boolean).map(comMemoria); });
   const quem = usuario || '(painel)';
@@ -220,12 +224,12 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     const { linhas } = await lerAba('aduana', null);
     const cont = {};
     for (const o of linhas) if (norm(o['Estado']) === 'faltante') { const d = diaDe(o['Data auditoria']); if (d) cont[d] = (cont[d] || 0) + 1; }
-    const dias = Object.keys(cont).map((d) => ({ dia: d, n: cont[d], t: lerDataHora(d).getTime() }));
+    const dias = Object.keys(cont).map((d) => ({ dia: d, n: cont[d], t: lerDataHora(d).getTime() })).filter((d) => d.t >= INICIO);
     // dias que já saíram da aba Aduana (arquivados) mas têm FOTO
     if (fotos) {
       try {
         const naAduana = new Set(dias.map((d) => d.dia));
-        for (const f of await fotos.listar()) if (!naAduana.has(f.dia) && lerDataHora(f.dia)) dias.push({ dia: f.dia, n: f.n, t: lerDataHora(f.dia).getTime(), foto: true });
+        for (const f of await fotos.listar()) if (!naAduana.has(f.dia) && lerDataHora(f.dia) && lerDataHora(f.dia).getTime() >= INICIO) dias.push({ dia: f.dia, n: f.n, t: lerDataHora(f.dia).getTime(), foto: true });
       } catch (e) { console.warn(e.message); }
     }
     dias.sort((a, b) => b.t - a.t);
@@ -250,6 +254,7 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   async function dadosDoDia(dia, forcar, opc) {
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
+    if (D.getTime() < INICIO) throw new Error('A base nova começa em ' + CFG.INICIO_NOVA + '.');
     const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1' + (NOVA ? ':n1' : ''); // n1 = planilha nova (07/12) // com a janela na chave: mudar a janela recalcula tudo (c1 = com a conta do carrinho, 25/11)
     // dia que já saiu da aba Aduana: abre pela FOTO (mesmo com "Atualizar agora": não há mais o que ler na planilha)
     if (fotos && !(opc && opc.recuperar) && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
@@ -475,19 +480,19 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
   async function gravarResumoDias(mapa) {
     const dias = Object.keys(mapa);
     if (!dias.length) return 0;
-    if (!(await P.existe(CFG.ABA_RESUMO))) await P.criarAba(CFG.ABA_RESUMO, CAB_RESUMO);
-    const atuais = await lerTudo(CFG.ABA_RESUMO, CAB_RESUMO.length);
+    if (!(await P.existe(ABA_RESUMO))) await P.criarAba(ABA_RESUMO, CAB_RESUMO);
+    const atuais = await lerTudo(ABA_RESUMO, CAB_RESUMO.length);
     const outras = atuais.filter((r) => !(diaDe(r[0]) in mapa) && r[1].trim());
     const novas = [].concat(...dias.map((d) => mapa[d]));
     const todas = outras.concat(novas).sort((a, b) => lerDataHora(a[0]) - lerDataHora(b[0]) || String(a[2]).localeCompare(String(b[2])));
-    if (todas.length) await P.atualizar(CFG.ABA_RESUMO, 'A2', todas);
-    if (atuais.length > todas.length) await P.limpar(CFG.ABA_RESUMO, 'A' + (todas.length + 2) + ':' + letra(CAB_RESUMO.length - 1) + (atuais.length + 1));
+    if (todas.length) await P.atualizar(ABA_RESUMO, 'A2', todas);
+    if (atuais.length > todas.length) await P.limpar(ABA_RESUMO, 'A' + (todas.length + 2) + ':' + letra(CAB_RESUMO.length - 1) + (atuais.length + 1));
     return novas.length;
   }
   async function diasNoResumo() {
-    if (!(await P.existe(CFG.ABA_RESUMO))) return {};
+    if (!(await P.existe(ABA_RESUMO))) return {};
     const c = {};
-    (await P.ler(CFG.ABA_RESUMO, 'A2:A')).forEach((r) => { const d = diaDe((r || [])[0]); if (d) c[d] = (c[d] || 0) + 1; });
+    (await P.ler(ABA_RESUMO, 'A2:A')).forEach((r) => { const d = diaDe((r || [])[0]); if (d) c[d] = (c[d] || 0) + 1; });
     return c;
   }
   /** Preenche no Resumo os dias que estão na planilha e ainda não estão lá (até `segundos`). */
@@ -585,6 +590,11 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
     await cache.gravar('onebipe', { existe: true, ids: lista }, 600);
     return new Set(lista);
   }
+  /** Planilha nova: IDs Volumoso pela coluna Tipo_pacote da aba Aduana/Auditoria (no lugar da One Bipe). */
+  async function idsVolumosoNova() {
+    const r = await lerAbaEm(DADOS, FONTES_NOVA.aduana, null);
+    return new Set(r.linhas.filter((o) => norm(o['Tipo do pacote']).startsWith('volum')).map((o) => String(o['Shipment ID']).trim()));
+  }
   const tipoDe = (ids, id) => (ids ? (ids.has(String(id).trim()) ? 'Volumoso' : 'Sorting') : '');
   async function marcarTipos(dados) {
     if (dados && dados.tiposNaFoto) return dados; // a foto já guardou Volumoso × Sorting e a conta do carrinho
@@ -618,14 +628,14 @@ function criarNucleo({ planilha, cache, regras: codigoRegras, usuario, fotos, ex
       const t0 = Date.now();
       for (const d of faltando) { if (Date.now() - t0 > 35000) { preenchidos.faltam++; continue; } await dadosDoDia(d.dia, true); preenchidos.dias.push(d.dia); }
     } catch (e) { /* segue com o que já existe */ }
-    const [manual, resp, ids, existe] = await Promise.all([lerManual(), mapaResponsaveis(), idsOneBipe().catch(() => null), P.existe(CFG.ABA_RESUMO)]);
+    const [manual, resp, ids, existe] = await Promise.all([lerManual(), mapaResponsaveis(), (NOVA ? idsVolumosoNova() : idsOneBipe()).catch(() => null), P.existe(ABA_RESUMO)]);
     const linhas = [];
-    const todas = existe ? await lerTudo(CFG.ABA_RESUMO, CAB_RESUMO.length) : [];
+    const todas = existe ? await lerTudo(ABA_RESUMO, CAB_RESUMO.length) : [];
     const contagem = {};
     for (const r of todas) {
       const dia = diaDe(r[0]); if (dia) contagem[dia] = (contagem[dia] || 0) + 1;
       const d = lerDataHora(dia);
-      if (!d || d < a || d > b) continue;
+      if (!d || d < a || d > b || d.getTime() < INICIO) continue;
       const id = r[1].trim();
       const m = manual[dia + '|' + id] || manual['*|' + id];
       const ilha = r[3].trim() || ilhaDe(r[2]);
