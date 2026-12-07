@@ -208,7 +208,9 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   "só conflitos"; quem já foi classificado fica como está).
 - **Auditoria de carrinho**: Sim/Não, auditor, gaiola, estado e a conta da gaiola (bipou Sorting × Volumoso, sem bipar). Como a
   planilha apaga o carrinho depois de 48 h, a conta fica guardada no Supabase na 1ª vez que o dia é calculado.
-- **Período** (De/Até) pela aba Resumo diário (planilha nova).
+- **Resultado de cada faltante** (no dia e no período): uma barra por resultado, dividida em Sorting (cinza) e Volumoso
+  (amarelo), com os números; clicar na barra filtra a tabela.
+- **Período** (De/Até) pela aba Resumo diário (planilha nova); mostra o resultado por tipo de erro (sem a evolução por dia).
 - **Foto do dia**: dia encerrado é guardado no Supabase; se um dia sair da planilha, abre pela foto ("📷 Foto do dia").
 - **Responsáveis por ilha**: ilhas + **Funções do dia** (Bipagem, Indução, Tracionando, 5S, Gemba, PS, Assistente,
   Coordenador; "+ Acrescentar"), etiqueta DHL/Diarista/Full, "Copiar do dia anterior" e **📋 Copiar para o WhatsApp**

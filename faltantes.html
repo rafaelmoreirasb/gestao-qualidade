@@ -562,6 +562,25 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '<p class="note">Aguardando definir como atribuir o erro a cada colaborador (a aba <b>Colaboradores</b> já tem a coluna <b>Tipo</b>: DHL, Full ou Diaristas).</p></div>' +
     '</section>';
   }
+  /** "Resultado de cada faltante" (07/12): uma barra por resultado, dividida em Sorting (cinza) e Volumoso (amarelo).
+      itens = [{ res, tipo }]; filtro = resultado escolhido (ou null). Clique na barra = filtrar. */
+  function barrasResultado(itens, filtro) {
+    const g = new Map(); // junta maiúscula/acento diferentes
+    for (const x of itens) {
+      const k = norm(x.res), o = g.get(k) || { nome: x.res, n: 0, Sorting: 0, Volumoso: 0, '': 0 };
+      o.n++; o[x.tipo === 'Sorting' || x.tipo === 'Volumoso' ? x.tipo : '']++; g.set(k, o);
+    }
+    const lista = [...g.values()].sort((a, b) => b.n - a.n);
+    const max = Math.max(1, ...lista.map((x) => x.n));
+    const parte = (v, cor, nome) => v ? '<span class="fill" title="' + esc(nome + ': ' + fmt(v)) + '" style="display:inline-block;width:' + (100 * v / max) + '%;background:' + cor + '"></span>' : '';
+    return '<p class="note"><span class="leg" style="background:' + COR_TIPO.Sorting + '"></span> Sorting · <span class="leg" style="background:' + COR_TIPO.Volumoso + '"></span> Volumoso' +
+      (lista.some((x) => x['']) ? ' · <span class="leg" style="background:' + COR_TIPO[''] + '"></span> sem tipo' : '') + '. Clique numa barra para filtrar a tabela. Sua classificação manual sempre vence a regra.</p>' +
+      '<div class="bars">' + lista.map((x) => '<button type="button" class="row' + (filtro && norm(filtro) === norm(x.nome) ? ' sel' : filtro ? ' dim' : '') + '" data-r="' + esc(x.nome) + '">' +
+        '<span class="t"><span class="leg" style="background:' + COR(x.nome) + '"></span> ' + esc(x.nome) +
+        '<span class="sub">Sorting ' + fmt(x.Sorting) + ' · Volumoso ' + fmt(x.Volumoso) + (x[''] ? ' · sem tipo ' + fmt(x['']) : '') + '</span></span>' +
+        '<span class="track">' + parte(x.Sorting, COR_TIPO.Sorting, 'Sorting') + parte(x.Volumoso, COR_TIPO.Volumoso, 'Volumoso') + parte(x[''], COR_TIPO[''], 'Sem tipo') + '</span>' +
+        '<span class="n">' + fmt(x.n) + '</span></button>').join('') + '</div>';
+  }
   function barrasSimples(lista, max, cor, onde) {
     return '<div class="bars">' + lista.map((x) => '<button type="button" class="row"' + (x.dia ? ' data-dia="' + x.dia + '"' : '') + '><span class="t">' + esc(x.nome) + (x.sub ? '<span class="sub">' + esc(x.sub) + '</span>' : '') + '</span><span class="track">' +
       (x.partes || [[x.n, cor]]).map(([v, c]) => '<span class="fill" style="display:inline-block;width:' + (100 * v / Math.max(1, max)) + '%;background:' + c + '"></span>').join('') +
@@ -576,13 +595,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const nErr = L.filter((l) => ehErroCont(l.resultado)).length;
     const nAb = L.filter((l) => /em aberto/i.test(l.resultado)).length;
     const nMan = L.filter((l) => l.manual).length;
-    // junta resultados iguais com maiúscula/acento diferentes (ex.: "Erro de Conteinerização" e "Erro de conteinerização")
-    const grupos = new Map(); L.forEach((l) => { const k = norm(l.resultado); const g = grupos.get(k) || [l.resultado, 0]; g[1]++; grupos.set(k, g); });
-    const lista = [...grupos.values()].sort((a, b) => b[1] - a[1]);
-    const maxR = Math.max(1, ...lista.map((x) => x[1]));
-    // evolução por dia
-    const porDia = dias.map((d) => { const ls = L.filter((l) => l.dia === d); const e = ls.filter((l) => ehErroCont(l.resultado)).length; return { dia: d, nome: d.slice(0, 5), n: ls.length, sub: e + ' erro' + (e === 1 ? '' : 's') + ' de conteinerização', partes: [[e, 'var(--vermelho)'], [ls.length - e, 'var(--cinza-apagado)']] }; });
-    const maxD = Math.max(1, ...porDia.map((x) => x.n));
     // por ilha e por responsável (só erros de conteinerização)
     const erros = L.filter((l) => cobravel(l) && ehErroCont(l.resultado));
     const conta = (fn) => { const c = new Map(); erros.forEach((l) => { const k = fn(l); c.set(k, (c.get(k) || 0) + 1); }); return [...c.entries()].sort((a, b) => b[1] - a[1]); };
@@ -592,13 +604,13 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       return { nome: k, n, sub: 'ilhas ' + [...new Set(ls.map((l) => l.ilha))].join(', ') + ' · dias ' + [...new Set(ls.map((l) => l.dia.slice(0, 5)))].join(', ') };
     });
     const q = norm(S.buscaPer);
-    const tab = L.filter((l) => !q || norm([l.id, l.rota, l.ilha, l.responsavel, l.resultado, l.dia].join(' ')).includes(q))
+    const tab = L.filter((l) => (!S.filtroPer || norm(l.resultado) === norm(S.filtroPer)) && (!q || norm([l.id, l.rota, l.ilha, l.responsavel, l.resultado, l.dia].join(' ')).includes(q)))
       .sort((a, b) => dataDe(b.dia) - dataDe(a.dia) || Number(ehErroCont(b.resultado)) - Number(ehErroCont(a.resultado)) || String(a.rota).localeCompare(String(b.rota)));
     const semDados = !L.length;
     const faltam = P.faltamNoResumo || 0;
     m.innerHTML = indicadores(Ltodas, 'no período ' + (P.rot || '')) + chipsTipo(Ltodas) +
       '<p class="lead">Período: <b>' + esc(P.rot || '') + '</b>' + (P.ini ? ' (' + esc(P.ini) + ' a ' + esc(P.fim) + ')' : '') + ' · <b>' + fmt(dias.length) + '</b> dia' + (dias.length === 1 ? '' : 's') + ' com dados. ' +
-      'Os dados vêm da aba <b>Resumo diário</b> (o resultado final já considera a sua classificação manual). Clique num dia para abrir o detalhe com a linha do tempo.</p>' +
+      'Os dados vêm da aba <b>Resumo diário</b> (o resultado final já considera a sua classificação manual). Na tabela, clique no dia para abrir o detalhe com a linha do tempo.</p>' +
       (faltam ? '<p class="msg">Ainda faltam <b>' + fmt(faltam) + '</b> dia(s) para entrar no resumo; eles entram sozinhos na próxima atualização.</p>' : '') +
       (semDados ? '<p class="msg">Nenhum faltante neste período na aba Resumo diário. ' + (P.vazio ? 'Escolha o primeiro e o último dia.' : 'O resumo começa nos dias que estavam na planilha quando o painel foi atualizado.') + '</p>' : '') +
       '<section class="tiles">' +
@@ -608,24 +620,25 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         tile('Regra em aberto', nAb, 'sem classificação') +
         tile('Classificados por você', nMan, 'classificação manual', 'man') +
       '</section>' +
-      '<section class="card"><h2>Evolução por dia</h2><p class="note"><span class="leg" style="background:var(--vermelho)"></span> erros de conteinerização · <span class="leg" style="background:var(--cinza-apagado)"></span> outros faltantes. Clique no dia para ver o detalhe.</p>' + barrasSimples(porDia, maxD) + '</section>' +
+      '<section class="card"><h2>Resultado de cada faltante no período</h2>' + barrasResultado(L.map((l) => ({ res: l.resultado, tipo: l.tipo })), S.filtroPer) + '</section>' +
       '<div class="duas">' +
         '<section class="card"><h2>Erros de conteinerização por responsável' + (temTipo(Ltodas) ? ' (volumoso)' : '') + '</h2><p class="note">Quem estava responsável pela ilha (letra da rota) no dia do erro — aba <b>Responsáveis</b>.</p>' + (porResp.length ? barrasSimples(porResp, Math.max(1, ...porResp.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
         '<section class="card"><h2>Erros de conteinerização por ilha' + (temTipo(Ltodas) ? ' (volumoso)' : '') + '</h2>' + (porIlha.length ? barrasSimples(porIlha, Math.max(1, ...porIlha.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
       '</div>' +
-      '<section class="card"><h2>Resultado de cada faltante no período</h2>' + barrasSimples(lista.map(([r, n]) => ({ nome: r, n, partes: [[n, COR(r)]] })), maxR) + '</section>' +
-      '<section class="card"><div class="tools"><h2>Pacotes do período</h2><input id="buscaPer" type="search" placeholder="Buscar shipment, rota, ilha, responsável…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"></div>' +
+      '<section class="card" id="tabPer"><div class="tools"><h2>Pacotes do período' + (S.filtroPer ? ' · ' + esc(S.filtroPer) + ' <button type="button" class="chip" id="limparPer">Mostrar todos</button>' : '') + '</h2><input id="buscaPer" type="search" placeholder="Buscar shipment, rota, ilha, responsável…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"></div>' +
         '<div class="scroll"><table><thead><tr><th>Dia</th><th>Shipment</th><th>Rota</th><th>Ilha</th><th>Responsável da ilha</th><th>Resultado</th></tr></thead><tbody>' +
         (tab.length ? tab.slice(0, 1500).map((l) => '<tr><td class="mono"><a href="#" data-abre="' + l.dia + '">' + esc(l.dia.slice(0, 5)) + '</a></td><td class="mono">' + esc(l.id) + pillTipo(l) + '</td><td class="mono">' + esc(l.rota) + '</td><td class="mono">' + esc(l.ilha) + '</td><td>' + (l.responsavel ? esc(l.responsavel) : '<span class="sub">—</span>') + '</td><td class="res">' + esc(l.resultado) + (l.manual ? '<span class="pill man">manual</span>' : '') + (cobravel(l) && ehErroCont(l.resultado) && l.responsavel ? '<span class="sub">cobrar: ' + esc(l.responsavel) + '</span>' : '') + '</td></tr>').join('') : '<tr><td colspan="6" class="empty">Nenhum pacote.</td></tr>') +
         '</tbody></table></div>' + (tab.length > 1500 ? '<p class="note">Mostrando os 1.500 primeiros. Use a busca.</p>' : '') + '</section>';
     ligarTipos(m);
     const abrir = (d) => { S.modo = 'dia'; S.dia = d; $('#selModo').value = 'dia'; desenharModo(); S.pacotes = []; S.vistosAntes = null; atualizar(false); window.scrollTo(0, 0); };
     m.querySelectorAll('[data-dia]').forEach((b) => { b.onclick = () => abrir(b.dataset.dia); });
+    m.querySelectorAll('.row[data-r]').forEach((b) => { b.onclick = () => { S.filtroPer = S.filtroPer && norm(S.filtroPer) === norm(b.dataset.r) ? null : b.dataset.r; renderPeriodo(); if (S.filtroPer) $('#tabPer').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+    const lp = $('#limparPer'); if (lp) lp.onclick = () => { S.filtroPer = null; renderPeriodo(); };
     m.querySelectorAll('[data-abre]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); abrir(a.dataset.abre); }; });
     const bx = $('#buscaPer'); let tm; bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.buscaPer = bx.value; const pos = bx.selectionStart; renderPeriodo(); const nb = $('#buscaPer'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (e) {} }, 250); };
   }
 
-  /* ---------- Volumoso × Sorting (aba One Bipe; vem do servidor 4) ---------- */
+  /* ---------- Volumoso × Sorting (coluna Tipo_pacote da Aduana) ---------- */
   const temTipo = (arr) => arr.some((x) => x.tipo);
   const doTipo = (x) => !S.tipo || S.tipo === 'todos' || !x.tipo || x.tipo === S.tipo;
   /** "Cobrar" o responsável da ilha só no Volumoso (sem a informação de tipo = servidor antigo, vale para todos). */
@@ -636,7 +649,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const n = (t) => arr.filter((x) => x.tipo === t).length;
     const b = (t, rot, k) => '<button type="button" class="chip" data-tipo="' + t + '" aria-pressed="' + ((S.tipo || 'todos') === t) + '">' + rot + ' · ' + fmt(k) + '</button>';
     return '<div class="tipos" role="group" aria-label="Tipo do pacote"><span class="rot">Tipo:</span>' + b('todos', 'Todos', arr.length) + b('Volumoso', 'Volumoso', n('Volumoso')) + b('Sorting', 'Sorting', n('Sorting')) +
-      '<span class="sub">Volumoso = está na aba One Bipe</span></div>';
+      '<span class="sub">Volumoso × Sorting = coluna Tipo_pacote da Aduana</span></div>';
   }
   function ligarTipos(m) {
     m.querySelectorAll('[data-tipo]').forEach((b) => { b.onclick = () => { S.tipo = b.dataset.tipo; try { localStorage.setItem('pf-tipo', S.tipo); } catch (e) {} S.filtro = null; render(); }; });
@@ -882,10 +895,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const nNovos = ps.reduce((a, p) => a + p.eventos.filter((e) => ehNovo(p, e)).length, 0);
     const pacNovos = ps.filter((p) => p.eventos.some((e) => ehNovo(p, e))).length;
 
-    const grupos = new Map(); // junta maiúscula/acento diferentes
-    for (const p of ps) { const r = resultado(p); const k = norm(r); const g = grupos.get(k) || [r, 0]; g[1]++; grupos.set(k, g); }
-    const lista = [...grupos.values()].sort((a, b) => b[1] - a[1]);
-    const max = Math.max(1, ...lista.map((x) => x[1]));
     const q = norm(S.busca);
     const visiveis = ps.filter((p) => (!S.soConflitos || conflito(p)) && (!S.filtro || norm(resultado(p)) === norm(S.filtro)) && (!q || norm(p.id + ' ' + p.rota + ' ' + p.rep + ' ' + resultado(p) + (p.carrinho ? ' ' + p.carrinho.auditor + ' ' + p.carrinho.gaiola : '')).includes(q)))
       .sort((a, b) => (Number(conflito(b)) - Number(conflito(a))) || (Number(b.eventos.some((e) => ehNovo(b, e))) - Number(a.eventos.some((e) => ehNovo(a, e)))) || resultado(a).localeCompare(resultado(b)) || a.rota.localeCompare(b.rota) || a.id.localeCompare(b.id));
@@ -909,9 +918,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         tile('Para decidir', nConf, nConf ? 'sua classificação × regra' : 'nenhum conflito', nConf ? 'bad' : '') +
         tile('Bipes novos', nNovos, S.vistosAntes ? 'desde a sua última visita · ' + fmt(pacNovos) + ' pacotes' : 'primeira visita neste navegador', nNovos ? 'new' : '') +
       '</section>' +
-      '<section class="card"><h2>Resultado de cada faltante</h2><p class="note">Clique numa barra para filtrar a tabela. Sua classificação manual sempre vence a regra.</p><div class="bars">' +
-        lista.map(([r, n]) => '<button type="button" class="row' + (S.filtro && norm(S.filtro) === norm(r) ? ' sel' : S.filtro ? ' dim' : '') + '" data-r="' + esc(r) + '"><span class="t">' + esc(r) + '</span><span class="track"><span class="fill" style="display:block;width:' + (100 * n / max) + '%;background:' + COR(r) + '"></span></span><span class="n">' + fmt(n) + '</span></button>').join('') +
-      '</div></section>' +
+      '<section class="card"><h2>Resultado de cada faltante</h2>' + barrasResultado(ps.map((p) => ({ res: resultado(p), tipo: p.tipo })), S.filtro) + '</section>' +
       cartaoResponsaveis() +
       cartaoRota(ps) +
       '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><input id="busca" type="search" placeholder="Buscar shipment, rota, rep, auditor, gaiola…" value="' + esc(S.busca) + '" aria-label="Buscar"></div>' +
@@ -923,7 +930,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       cartaoRegras();
 
     ligarTipos(m);
-    m.querySelectorAll('.row').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+    m.querySelectorAll('.row[data-r]').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
     const l = $('#limpar'); if (l) l.onclick = () => { S.filtro = null; S.soConflitos = false; render(); };
     const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtro = null; render(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     m.querySelectorAll('[data-acao]').forEach((b) => { b.onclick = () => decidir(porIdC.get(b.dataset.id), b.dataset.acao, b); });
@@ -1078,7 +1085,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   $('#rodape').textContent = 'Dados da planilha "Projeto_Faltante_Aduana" (inventário e direcionamento: "Base SSP53"). Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
   $('#selDia').onchange = (e) => { salvarVistos(); S.dia = e.target.value; S.vistosAntes = null; S.filtro = null; S.pacotes = []; try { history.replaceState(null, '', '#' + encodeURIComponent(S.dia)); } catch (x) {} atualizar(false); };
   document.querySelectorAll('#menu a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.aba !== S.aba) trocarAba(a.dataset.aba); }; });
-  $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; desenharModo(); atualizar(false); };
+  $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; S.filtroPer = null; desenharModo(); atualizar(false); };
   const mudouPeriodo = () => { const a = dmyDeIso($('#perDe').value), b = dmyDeIso($('#perAte').value); if (!a || !b) return; S.perDe = a; S.perAte = b; desenharModo(); atualizar(false); };
   $('#perDe').onchange = mudouPeriodo; $('#perAte').onchange = mudouPeriodo;
   $('#btnVisto').onclick = () => { salvarVistos(); S.vistosAntes = lerVistos(); render(); };
