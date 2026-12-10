@@ -89,10 +89,13 @@
       const inv = p.eventos.find((e) => e.fonte === 'inventario' && e.quando >= f.quando);
       return comAuditoria(p, inv && norm(inv.dados['Situação']).startsWith('verificad') ? 'Verificado no inventário em ' + ((inv.dados['Área'] || inv.dados['Ârea']) || 'área não informada') : false);
     },
-    // R04 — faltante na Torre e Problem Solving: pacote avariado / não reparado → Pacote Avariado
+    // R04 (10/12/2026) — bipado no sorting, auditoria de carrinho opcional, Faltante na Aduana e DEPOIS (dentro das 48 h)
+    //       Problem Solving com Problema = Pacote avariado e Resolução = Não reparado → Produto Avariado. Não usa mais a Torre.
     'R04': (p) => {
-      if (!p.temSorting || !A.torre(p, 'faltante').length) return false;
-      const e = p.eventos.find((x) => x.fonte === 'ps' && norm(x.dados['Problema']).includes('avaria') &&
+      if (!p.temSorting) return false;
+      const f = A.eventosDe(p, 'aduana').find((x) => norm(x.dados['Estado']) === 'faltante');
+      if (!f) return false;
+      const e = p.eventos.find((x) => x.fonte === 'ps' && x.quando >= f.quando && norm(x.dados['Problema']).includes('avaria') &&
         norm(x.dados['Resolução']).includes('nao reparado'));
       return e ? 'Problem Solving: ' + e.dados['Problema'] + ' · ' + e.dados['Resolução'] : false;
     },
@@ -166,7 +169,7 @@
     { ordem: 1, codigo: 'R01', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico e encontrado na Torre A MAIS em outra rota?', observacao: '', abas: 'Histórico, Torre Aduana, Aduana' },
     { ordem: 2, codigo: 'R02', ligada: true, resultado: '(coluna STATUS do Direcionamento Manual)', pergunta: 'Bipado no Histórico e bipado no Direcionamento Manual (qualquer resultado na auditoria de carrinho, torre ou aduana)?', observacao: 'O resultado mostrado é o STATUS do Direcionamento', abas: 'Histórico, Direcionamento Manual' },
     { ordem: 3, codigo: 'R03', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico, faltante na Aduana e na Torre, e logo depois Verificado no Inventário?', observacao: '', abas: 'Histórico, Aduana, Torre Aduana, Inventário' },
-    { ordem: 4, codigo: 'R04', ligada: true, resultado: 'Pacote Avariado', pergunta: 'Bipado no Histórico, faltante na Aduana e na Torre, e depois Problem Solving: pacote avariado / não reparado?', observacao: 'Com ou sem auditoria de carrinho', abas: 'Histórico, Aduana, Torre Aduana, Problem Solving' },
+    { ordem: 4, codigo: 'R04', ligada: true, resultado: 'Produto Avariado', pergunta: 'Bipado no Histórico, bipado ou não na auditoria de carrinho, Faltante na Aduana e depois Problem Solving: Pacote avariado / Não reparado?', observacao: 'O Problem Solving tem que vir depois do faltante na Aduana (dentro das 48 h)', abas: 'Histórico, Auditoria de Carrinho, Aduana, Problem Solving' },
     { ordem: 5, codigo: 'R05', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico, Pendente/Faltante ou não bipado na auditoria de carrinho, Faltante na Aduana na rota de origem e A MAIS na Aduana em outra rota?', observacao: '', abas: 'Histórico, Auditoria de Carrinho, Aduana' },
     { ordem: 6, codigo: 'R06', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico, Pendente/Faltante ou não bipado na auditoria de carrinho, Faltante na Aduana e logo em seguida Verificado no Inventário (com ou sem Faltante na Torre)?', observacao: '', abas: 'Histórico, Auditoria de Carrinho, Aduana, Torre Aduana, Inventário' },
     { ordem: 7, codigo: 'R07', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico, bipado ou não na auditoria de carrinho, Faltante na Aduana e logo depois bipado no Histórico?', observacao: '"Logo depois" = o próximo registro depois do faltante (Torre e outros registros da Aduana não contam)', abas: 'Histórico, Auditoria de Carrinho, Aduana' },

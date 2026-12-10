@@ -42,7 +42,8 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 (muda na aba `Regras`).
 
 > **Atenção (07/12/2026):** a Torre de Aduana está desativada desde 06/11/2026 e o painel não lê mais essa aba. Por isso
-> **R01, R03 e R04 não disparam** hoje. Para voltar a usá-las, elas precisam ser reescritas sem a Torre (decisão do Rafael).
+> **R01 e R03 não disparam** hoje. Para voltar a usá-las, elas precisam ser reescritas sem a Torre (decisão do Rafael).
+> A **R04** foi reescrita sem a Torre em 10/12/2026.
 > O "Histórico" das regras é a aba **Conteinerização** da planilha Projeto_Faltante_Aduana.
 
 | Ordem | Código | Pergunta (se SIM, o pacote para aqui) | Resultado | Abas usadas |
@@ -50,7 +51,7 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 | 1 | R01 | Bipado no Histórico e encontrado na Torre **A mais em outra rota**? | Erro de Conteinerização | Histórico, Torre Aduana, Aduana |
 | 2 | R02 | Bipado no Histórico e bipado no **Direcionamento Manual**? Vale com qualquer resultado na auditoria de carrinho (faltante, pendente ou correto) e mesmo se deu faltante na torre e na aduana. | o conteúdo da **coluna 3 (STATUS)** do Direcionamento Manual (ex.: SEM ROTAS) | Histórico, Direcionamento Manual |
 | 3 | R03 | Bipado no Histórico, faltante na Aduana e na Torre, e **logo depois Verificado no Inventário**? | Erro de Conteinerização | Histórico, Aduana, Torre Aduana, Inventário |
-| 4 | R04 | Bipado no Histórico, faltante na Aduana e na Torre (bipado ou não na auditoria de carrinho) e depois **Problem Solving: Problema = pacote avariado e Resolução = não reparado**? | Pacote Avariado | Histórico, Aduana, Torre Aduana, Problem Solving |
+| 4 | R04 | Bipado no Histórico, **bipado ou não na auditoria de carrinho**, **Faltante na Aduana** e depois **Problem Solving: Problema = Pacote avariado e Resolução = Não reparado**? (reescrita 10/12, sem a Torre) | Produto Avariado | Histórico, Auditoria de Carrinho, Aduana, Problem Solving |
 | 5 | R05 | Bipado no Histórico, depois **Pendente, Faltante ou não bipado na auditoria de carrinho**, **Faltante na Aduana na rota de origem** e **A mais na Aduana em outra rota**? (09/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana |
 | 6 | R06 | Bipado no Histórico, depois **Pendente, Faltante ou não bipado na auditoria de carrinho**, **Faltante na Aduana** e **logo em seguida Verificado no Inventário** (com ou sem Faltante na Torre)? (11/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana, Torre Aduana, Inventário |
 | 7 | R07 | Bipado no Histórico, **bipado ou não na auditoria de carrinho** (qualquer resultado), **Faltante na Aduana** e **logo depois bipado no Histórico**? (17/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana |
@@ -69,8 +70,9 @@ ordem ou desligar, ponha/edite a linha dela na aba.
 - *R02*: primeiro registro do pacote no Direcionamento Manual dentro da janela; o resultado é o `STATUS`.
   Linhas do Direcionamento **sem Carimbo de data/hora** não entram na linha do tempo, então a R02 não as vê.
 - *R03*: tem "Faltante" na Torre e o **primeiro** registro do Inventário depois disso tem `Situação` = Verificados.
-- *R04*: tem "Faltante" na Torre e algum registro do Problem Solving com `Problema` contendo "avaria" e `Resolução`
-  contendo "não reparado" (sem diferenciar maiúscula/acento).
+- *R04* (10/12): tem "Faltante" na Aduana e, **no horário do faltante ou depois** (dentro das 48 h), algum registro do
+  Problem Solving com `Problema` contendo "avaria" e `Resolução` contendo "não reparado" (sem diferenciar maiúscula/acento).
+  O carrinho não importa. Como vem na posição 4, ganha das regras R05–R09 quando as duas batem.
 - *R05*: na Auditoria de Carrinho, nenhum registro na janela **ou** só "Pendente"/"Faltante" (se tiver "Correto" ou
   "A mais", não vale); e na aba Aduana algum registro "A mais" com `ID da rota` diferente da rota em que faltou.
   É o mesmo caso da R01 visto pela Aduana em vez da Torre; como a R01 vem antes, quando os dois batem aparece R01.
