@@ -214,6 +214,11 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   o resultado por tipo de erro, os erros por responsável e por ilha, Classificar rota inteira (grava dia a dia) e o mesmo
   **Pacote a pacote** do dia, acumulando todos os dias do período (coluna Dia; clicar no dia abre só aquele dia; mostra até
   600 linhas, o resto pela busca ou pelos filtros). O "bipe novo" (amarelo) fica só no modo Um dia.
+- **⬇ Exportar Excel** (no Pacote a pacote, dia e período): baixa um .xlsx com os pacotes que a tabela está mostrando
+  (filtro de resultado, Volumoso/Sorting, só conflitos e busca; no período vai tudo, mesmo acima de 600). Colunas: Dia,
+  Shipment, Tipo, Rota, Hora aduana, Rep, Ilha, Responsável, Auditoria de carrinho, Auditor, Resultado, Regra, Classificado
+  por você, Raciocínio, Quem classificou, Início do sorting, Bipes na janela e Linha do tempo. O arquivo é montado no
+  navegador (sem biblioteca) e não passa pelo servidor.
 - **Foto do dia**: dia encerrado é guardado no Supabase; se um dia sair da planilha, abre pela foto ("📷 Foto do dia").
 - **Responsáveis por ilha**: ilhas + **Funções do dia** (Bipagem, Indução, Tracionando, 5S, Gemba, PS, Assistente,
   Coordenador; "+ Acrescentar"), etiqueta DHL/Diarista/Full, "Copiar do dia anterior" e **📋 Copiar para o WhatsApp**

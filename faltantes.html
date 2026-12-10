@@ -94,6 +94,7 @@
 
   .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
   .tools input { flex: 1 1 240px; max-width: 360px; }
+  .exp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .chip { height: 28px; font-size: 12px; border-radius: 999px; padding: 0 12px; }
   .tipos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
   .tipos .rot { font-size: 13px; font-weight: 700; color: var(--cinza-texto, #595959); }
@@ -630,6 +631,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const visiveis = ps.filter((p) => (!S.soConflitos || conflito(p)) && (!S.filtroPer || norm(resultado(p)) === norm(S.filtroPer)) &&
         (!q || norm(p.dia + ' ' + p.id + ' ' + p.rota + ' ' + p.rep + ' ' + respDe(p) + ' ' + resultado(p) + (p.carrinho ? ' ' + p.carrinho.auditor + ' ' + p.carrinho.gaiola : '')).includes(q)))
       .sort((a, b) => (Number(conflito(b)) - Number(conflito(a))) || dataDe(b.dia) - dataDe(a.dia) || resultado(a).localeCompare(resultado(b)) || a.rota.localeCompare(b.rota) || a.id.localeCompare(b.id));
+    const iv = intervalo();
+    S.exportar = { ps: visiveis, nome: 'Faltantes_' + (iv ? (iv[0] === iv[1] ? iv[0] : iv[0] + '_a_' + iv[1]) : 'periodo') };
     const LIMITE = 600; // a tabela fica pesada com muitos pacotes: mostra os primeiros e pede filtro/busca
     m.innerHTML = indicadores(todos, 'no período ' + (P.rot || '')) + chipsTipo(todos) +
       (nConf ? '<div class="msg err aviso-conflito"><b>' + fmt(nConf) + (nConf > 1 ? ' pacotes têm' : ' pacote tem') + ' conflito entre a sua classificação e uma regra.</b> Para cada um, escolha qual manter. <button type="button" id="btnConflitos">' + (S.soConflitos ? 'Mostrar todos' : 'Mostrar só os conflitos') + '</button></div>' : '') +
@@ -651,7 +654,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '<section class="card"><h2>Erros de conteinerização por ilha' + (temTipo(todos) ? ' (volumoso)' : '') + '</h2>' + (porIlha.length ? barrasSimples(porIlha, Math.max(1, ...porIlha.map((x) => x.n)), 'var(--vermelho)') : '<p class="note">Nenhum erro de conteinerização no período.</p>') + '</section>' +
       '</div>' +
       cartaoRota() +
-      '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><input id="buscaPer" type="search" placeholder="Buscar dia, shipment, rota, rep, responsável, auditor, gaiola…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"></div>' +
+      '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><span class="exp"><input id="buscaPer" type="search" placeholder="Buscar dia, shipment, rota, rep, responsável, auditor, gaiola…" value="' + esc(S.buscaPer) + '" aria-label="Buscar no período"><button type="button" id="btnExportar" title="Baixa em Excel os pacotes que a tabela está mostrando (com os filtros e a busca)">⬇ Exportar Excel</button></span></div>' +
         '<p class="note">Mostrando <b>' + esc(S.soConflitos ? 'só os conflitos' : (S.filtroPer || 'todos os resultados')) + '</b> · ' + fmt(visiveis.length) + ' pacotes de ' + fmt(dias.length) + ' dia' + (dias.length === 1 ? '' : 's') +
           ((S.filtroPer || S.soConflitos) ? ' · <button type="button" class="chip" id="limparPer">Mostrar todos</button>' : '') + ' · Nas duas últimas colunas você classifica: salva sozinho ao sair do campo.</p>' +
         '<div class="scroll"><table><thead><tr><th>Dia</th><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
@@ -665,6 +668,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const lp = $('#limparPer'); if (lp) lp.onclick = () => { S.filtroPer = null; S.soConflitos = false; renderPeriodo(); };
     const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtroPer = null; renderPeriodo(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const bx = $('#buscaPer'); let tm; bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.buscaPer = bx.value; renderPeriodo(); }, 250); };
+    ligarExportar();
     ligarTabela(m, ps);
     ligarRota(ps);
     const dr = $('#regras'); if (dr) dr.ontoggle = () => { S.regrasAbertas = dr.open; };
@@ -956,7 +960,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       '<section class="card"><h2>Resultado de cada faltante</h2>' + barrasResultado(ps.map((p) => ({ res: resultado(p), tipo: p.tipo })), S.filtro) + '</section>' +
       cartaoResponsaveis() +
       cartaoRota(ps) +
-      '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><input id="busca" type="search" placeholder="Buscar shipment, rota, rep, auditor, gaiola…" value="' + esc(S.busca) + '" aria-label="Buscar"></div>' +
+      '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><span class="exp"><input id="busca" type="search" placeholder="Buscar shipment, rota, rep, auditor, gaiola…" value="' + esc(S.busca) + '" aria-label="Buscar"><button type="button" id="btnExportar" title="Baixa em Excel os pacotes que a tabela está mostrando (com os filtros e a busca)">⬇ Exportar Excel</button></span></div>' +
         '<p class="note">Mostrando <b>' + esc(S.soConflitos ? 'só os conflitos' : (S.filtro || 'todos os resultados')) + '</b> · ' + fmt(visiveis.length) + ' pacotes' + (S.filtro ? ' · <button type="button" class="chip" id="limpar">Mostrar todos</button>' : '') +
         ' · Bipes em <span style="background:var(--new-bg);color:var(--new-fg);padding:0 4px;border-radius:3px">amarelo</span> são novos desde a sua última visita. Nas duas últimas colunas você classifica: salva sozinho ao sair do campo.</p>' +
         '<div class="scroll"><table><thead><tr><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
@@ -964,12 +968,14 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '</tbody></table></div></section>' +
       cartaoRegras();
 
+    S.exportar = { ps: visiveis, nome: 'Faltantes_' + S.dia };
     ligarTipos(m);
     m.querySelectorAll('.row[data-r]').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
     const l = $('#limpar'); if (l) l.onclick = () => { S.filtro = null; S.soConflitos = false; render(); };
     const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtro = null; render(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const bx = $('#busca'); let tm;
     bx.oninput = () => { clearTimeout(tm); tm = setTimeout(() => { S.busca = bx.value; render(); }, 250); };
+    ligarExportar();
     ligarTabela(m, ps);
     ligarRota(ps);
     const dr = $('#regras'); if (dr) dr.ontoggle = () => { S.regrasAbertas = dr.open; };
@@ -1032,6 +1038,80 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         (temResp() && cobravel(p) && ehErroCont(resultado(p)) && respDe(p) ? '<span class="pill sem" style="margin-left:0">cobrar: ' + esc(respDe(p)) + '</span>' : '') + (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
       celulaCarrinho(p) + res + '<td class="tl">' + tl + '</td>' + ed + '</tr>';
   }
+  /* ---------- exportar o "Pacote a pacote" para Excel (10/12/2026) ---------- */
+  // Exporta exatamente os pacotes que a tabela mostra (filtro de resultado, Volumoso/Sorting, só conflitos e busca).
+  // No período vai tudo, mesmo o que passa dos 600 que aparecem na tela. O .xlsx é montado aqui no navegador, sem biblioteca.
+  function ligarExportar() {
+    const b = $('#btnExportar'); if (!b) return;
+    b.onclick = () => {
+      const E = S.exportar;
+      if (!E || !E.ps.length) { aviso('Nada para exportar: a tabela está vazia com esses filtros.'); return; }
+      try { baixarXlsx(String(E.nome).replace(/\//g, '-') + '.xlsx', linhasExportar(E.ps)); }
+      catch (e) { aviso('Não consegui gerar o Excel: ' + e.message, true); }
+    };
+  }
+  function linhasExportar(ps) {
+    const cab = ['Dia', 'Shipment', 'Tipo', 'Rota', 'Hora aduana', 'Rep', 'Ilha', 'Responsável da ilha', 'Auditoria de carrinho', 'Auditor', 'Resultado', 'Regra',
+      'Classificado por você', 'Raciocínio', 'Quem classificou', 'Início do sorting', 'Bipes na janela', 'Linha do tempo'];
+    const linhas = ps.map((p) => {
+      const man = manualDe(p) || {};
+      const c = p.carrinho;
+      const ini = p.ancora ? curto(p.ancora.quando) : (p.temSorting ? '' : 'sem sorting no dia');
+      const tl = p.eventos.map((e) => curto(e.quando) + ' · ' + (NOMES[e.fonte] || e.fonte) + ' · ' + e.texto).join('\n');
+      return [p.dia || S.dia || '', p.id, p.tipo || '', p.rota || '', String(p.horaAduana || '').slice(0, 5), p.rep || '', ilhaDe(p.rota), respDe(p),
+        !('carrinho' in p) ? '' : (c ? 'Sim' : 'Não'), c ? (c.auditor || '') : '', resultado(p), (p.regra && p.regra.codigo) || '',
+        man.classificacao ? 'Sim' : 'Não', man.raciocinio || '', man.quem || '', ini, p.eventos.length, tl];
+    });
+    return [cab].concat(linhas);
+  }
+  // .xlsx = arquivo zip com alguns XML dentro. Aqui o zip vai "sem compressão" (store), que o Excel abre normalmente.
+  function baixarXlsx(nomeArq, linhas) {
+    const xml = (t) => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const col = (i) => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
+    const larg = [11, 18, 11, 11, 11, 18, 6, 22, 12, 22, 30, 8, 12, 40, 18, 14, 10, 70];
+    const ult = col(linhas[0].length - 1) + linhas.length;
+    const rows = linhas.map((l, r) => '<row r="' + (r + 1) + '">' + l.map((v, c) => {
+      const ref = col(c) + (r + 1), st = r === 0 ? ' s="1"' : ' s="2"';
+      return typeof v === 'number' ? '<c r="' + ref + '"' + st + '><v>' + v + '</v></c>'
+        : '<c r="' + ref + '"' + st + ' t="inlineStr"><is><t xml:space="preserve">' + xml(v == null ? '' : v) + '</t></is></c>';
+    }).join('') + '</row>').join('');
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const arquivos = {
+      '[Content_Types].xml': X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+      '_rels/.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Pacote a pacote" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\'Pacote a pacote\'!$A$1:$' + col(linhas[0].length - 1) + '$' + linhas.length + '</definedName></definedNames></workbook>',
+      'xl/_rels/workbook.xml.rels': X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      'xl/styles.xml': X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFCC00"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+      'xl/worksheets/sheet1.xml': X + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
+        larg.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + rows + '</sheetData><autoFilter ref="A1:' + ult + '"/></worksheet>',
+    };
+    const blob = new Blob([zipSemCompressao(arquivos)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nomeArq;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function zipSemCompressao(arquivos) {
+    const enc = new TextEncoder();
+    const T = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+    const crc = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const cab = (tam) => { const b = new Uint8Array(tam); return [b, new DataView(b.buffer)]; };
+    const partes = [], central = []; let pos = 0, qtd = 0;
+    for (const [nome, txt] of Object.entries(arquivos)) {
+      const n = enc.encode(nome), d = enc.encode(txt), c = crc(d);
+      const [l, lv] = cab(30);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(12, 0x21, true);
+      lv.setUint32(14, c, true); lv.setUint32(18, d.length, true); lv.setUint32(22, d.length, true); lv.setUint16(26, n.length, true);
+      const [h, hv] = cab(46);
+      hv.setUint32(0, 0x02014b50, true); hv.setUint16(4, 20, true); hv.setUint16(6, 20, true); hv.setUint16(8, 0x0800, true); hv.setUint16(14, 0x21, true);
+      hv.setUint32(16, c, true); hv.setUint32(20, d.length, true); hv.setUint32(24, d.length, true); hv.setUint16(28, n.length, true); hv.setUint32(42, pos, true);
+      partes.push(l, n, d); central.push(h, n); qtd++;
+      pos += 30 + n.length + d.length;
+    }
+    const tamCentral = central.reduce((a, b) => a + b.length, 0);
+    const [f, fv] = cab(22);
+    fv.setUint32(0, 0x06054b50, true); fv.setUint16(8, qtd, true); fv.setUint16(10, qtd, true); fv.setUint32(12, tamCentral, true); fv.setUint32(16, pos, true);
+    return new Blob(partes.concat(central, [f]));
+  }
+
   /* ---------- classificar uma rota inteira (25/11/2026) ---------- */
   // Grava a mesma classificação em todos os faltantes do dia daquela rota. Pacote que você já classificou fica como está.
   // Segue os mesmos filtros da tabela (25/11/2026): barra de "Resultado de cada faltante", Tipo e "só conflitos".
