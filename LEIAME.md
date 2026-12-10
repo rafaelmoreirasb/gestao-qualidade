@@ -203,7 +203,8 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   reservado).
 - **Classificação**: regras R01–R09 (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
   mão (a manual vence; em conflito o painel pergunta qual manter). Embaixo do resultado aparece só "Regra R0X".
-  R01, R03 e R04 usam a Torre de Aduana, desativada desde 06/11/2026: hoje não disparam.
+  R01 e R03 usam a Torre de Aduana, desativada desde 06/11/2026: hoje não disparam. A R04 (Produto Avariado: faltante na
+  Aduana e depois Problem Solving "Pacote avariado / Não reparado") não usa mais a Torre desde 10/12/2026.
 - **Classificar rota inteira**: mesma classificação para todos os faltantes de uma rota (segue o filtro de Resultado, Tipo e
   "só conflitos"; quem já foi classificado fica como está).
 - **Auditoria de carrinho**: Sim/Não, auditor, gaiola, estado e a conta da gaiola (bipou Sorting × Volumoso, sem bipar). Como a
