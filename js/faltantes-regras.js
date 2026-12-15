@@ -175,6 +175,18 @@
       if (!prox || prox.fonte !== 'despachar') return false;
       return 'Para Despachar às ' + horaCurta(prox.quando) + (prox.dados['Rep'] ? ' (' + prox.dados['Rep'] + ')' : '') + ' logo depois do faltante na Aduana às ' + horaCurta(todos[i].quando);
     },
+    // R11 (15/12/2026) — Faltante na Aduana no dia e o PRÓXIMO registro é a Entrega (aba Faltante Aduana) numa rota
+    //       DIFERENTE da rota do faltante (ID_rota × ID_rota_entrega) → Entregue Rota Diferente.
+    'R11': (p) => {
+      const todos = p.eventosTodos || p.eventos;
+      const i = todos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante' && dataCurta(x.quando) === p.dia);
+      if (i < 0) return false;
+      const prox = todos.slice(i + 1).find((e) => e.fonte !== 'aduana' && e.fonte !== 'torre');
+      if (!prox || prox.fonte !== 'entrega') return false;
+      const rf = String(todos[i].dados['Rota (ID)'] || '').trim(), re = String(prox.dados['Rota de entrega'] || '').trim();
+      if (!rf || !re || rf === re) return false;
+      return 'Faltante na rota ' + rf + '; entregue na rota ' + re + ' às ' + horaCurta(prox.quando);
+    },
   };
 
   /* Regras iniciais, usadas enquanto a aba "Regras" não existe ou está vazia (mesmos campos da aba).
@@ -190,6 +202,7 @@
     { ordem: 8, codigo: 'R08', ligada: true, resultado: 'Erro de Conteinerização + Erro de Auditoria de Carrinho', pergunta: 'Bipado no Histórico, A mais na Auditoria de Carrinho (achado em outra vaga) e Faltante na Aduana?', observacao: 'R01, R03 e R07 também mostram este resultado quando o carrinho deu A mais', abas: 'Histórico, Auditoria de Carrinho, Aduana' },
     { ordem: 9, codigo: 'R09', ligada: true, resultado: 'Risco de Allowance', pergunta: 'Bipado no sorting, Faltante na Aduana e o último registro no Inventário (dentro das 48 h) é Pendente?', observacao: 'Se depois foi Verificado no inventário, não entra', abas: 'Histórico, Aduana, Inventário' },
     { ordem: 10, codigo: 'R10', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) aparece Para Despachar?', observacao: '"Logo depois" = o próximo registro depois do faltante (outros registros da Aduana não contam)', abas: 'Aduana, Para Despachar' },
+    { ordem: 11, codigo: 'R11', ligada: true, resultado: 'Entregue Rota Diferente', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) aparece a Entrega numa rota diferente da rota do faltante?', observacao: 'Compara ID_rota (Aduana) com ID_rota_entrega (aba Faltante Aduana)', abas: 'Aduana, Faltante Aduana' },
   ];
 
   /** Junta a aba Regras com a LOGICA: cada linha ganha temLogica.
@@ -205,8 +218,8 @@
     return lista.map((r) => Object.assign({}, r, { codigo: String(r.codigo || '').toUpperCase(), temLogica: typeof LOGICA[String(r.codigo || '').toUpperCase()] === 'function' }));
   }
 
-  /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke) e não mudam nenhuma regra. */
-  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true };
+  /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke, Entrega) e não mudam nenhuma regra (a R10 olha o Para Despachar). */
+  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true, entrega: true };
 
   window.REGRAS = {
     versao: Object.keys(LOGICA).length ? Object.keys(LOGICA).length + ' com lógica no código' : 'aguardando regras novas',

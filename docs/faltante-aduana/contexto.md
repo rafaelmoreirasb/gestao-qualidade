@@ -24,6 +24,7 @@ Meta: nenhum pacote em aberto. Depois de fechado, o dia não muda mais.
 
 Só na linha do tempo (15/12/2026, as regras não usam): abas **Inventário** (bipagem; não tem Verificado/Pendente), **Para
 Despachar** e **Poka Yoke** da Projeto_Faltante_Aduana. As regras continuam usando a Base Inventário.
+Desde 15/12 também a aba **Faltante Aduana** (colunas ID_rota_entrega e Data_entrega): vira a última linha "Entrega".
 
 Continuam na **Base SSP53**: Base Inventário (script Labor_Sorting copia da Base Mirassol a cada 1 h), Direcionamento Manual
 e as abas que o app grava (Regras, Classificação manual, Responsáveis, Resumo diário (planilha nova), Colaboradores).

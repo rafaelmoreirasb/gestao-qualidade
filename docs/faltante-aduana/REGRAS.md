@@ -58,6 +58,7 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 | 8 | R08 | Bipado no Histórico, **A mais na Auditoria de Carrinho** (achado no carrinho de outra vaga) e **Faltante na Aduana**? (17/11) | Erro de Conteinerização + Erro de Auditoria de Carrinho | Histórico, Auditoria de Carrinho, Aduana |
 | 9 | R09 | Bipado no sorting, **Faltante na Aduana** e o **último registro no Inventário** (depois do faltante, dentro das 48 h) é **Pendente**? (18/11) | Risco de Allowance | Histórico, Aduana, Inventário |
 | 10 | R10 | **Faltante na Aduana no dia** e o **próximo registro** da linha do tempo é **Para Despachar**? (15/12; não exige sorting) | Erro de Conteinerização | Aduana, Para Despachar |
+| 11 | R11 | **Faltante na Aduana no dia** e o **próximo registro** é a **Entrega** numa rota **diferente** (ID_rota × ID_rota_entrega)? (15/12) | Entregue Rota Diferente | Aduana, Faltante Aduana |
 
 **Complemento de auditoria (17/11):** quando o pacote cai na **R01, R03 ou R07** e a Auditoria de Carrinho deu **A mais** (achado no carrinho de outra vaga), o resultado passa a ser **Erro de Conteinerização + Erro de Auditoria de Carrinho** (o código da regra continua R01/R03/R07). A R08 pega o mesmo caso quando nenhuma regra antes se aplicou.
 
@@ -74,6 +75,8 @@ ordem ou desligar, ponha/edite a linha dela na aba.
 - *R04* (10/12): tem "Faltante" na Aduana e, **no horário do faltante ou depois** (dentro das 48 h), algum registro do
   Problem Solving com `Problema` contendo "avaria" e `Resolução` contendo "não reparado" (sem diferenciar maiúscula/acento).
   O carrinho não importa. Como vem na posição 4, ganha das regras R05–R09 quando as duas batem.
+- *R11* (15/12): igual à R10, mas o próximo registro tem que ser a **Entrega** (aba Faltante Aduana) e a rota da entrega
+  (`ID_rota_entrega`) tem que ser diferente da rota do faltante (`ID_rota`). Mesma rota → não vale.
 - *R10* (15/12): depois do registro "Faltante" na Aduana do dia analisado, o **próximo** registro da linha do tempo (outros
   registros da Aduana não contam) é da aba **Para Despachar**. É a única regra que olha as abas novas (Para Despachar;
   Inventário-bipagem e Poka Yoke contam como "outro registro" no meio, e aí não vale).
