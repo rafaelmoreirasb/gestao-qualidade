@@ -198,6 +198,9 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
 **O que a tela mostra**
 - Os faltantes do dia na Aduana, cada um com a **linha do tempo**: começa no 1º bipe do pacote no dia na Conteinerização
   (sorting) e vai até **48 h** depois, juntando Conteinerização, Carrinho, Aduana, Problem Solving, Inventário e Direcionamento.
+  Desde 15/12/2026 entram também, **só na linha do tempo** (as regras não olham para elas), as abas **Inventário** (bipagem:
+  zona, status, Rep, forma, nº do inventário), **Para Despachar** (status, Rep) e **Poka Yoke** (motivo, gaiola certa, gaiola que
+  tentou atrelar, Rep) da Projeto_Faltante_Aduana.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).

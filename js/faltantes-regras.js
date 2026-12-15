@@ -190,12 +190,17 @@
     return lista.map((r) => Object.assign({}, r, { codigo: String(r.codigo || '').toUpperCase(), temLogica: typeof LOGICA[String(r.codigo || '').toUpperCase()] === 'function' }));
   }
 
+  /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke) e não mudam nenhuma regra. */
+  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true };
+
   window.REGRAS = {
     versao: Object.keys(LOGICA).length ? Object.keys(LOGICA).length + ' com lógica no código' : 'aguardando regras novas',
     ajuda: A,
     montar,
     /** Devolve { resultado, codigo, regra, detalhe }. O que nenhuma regra cobrir: "Regra em aberto". */
     classificar(p, regras) {
+      // As abas novas da linha do tempo (15/12) não entram nas regras: as regras veem o pacote como antes.
+      if (p.eventos.some((e) => FORA_DAS_REGRAS[e.fonte])) p = Object.assign({}, p, { eventos: p.eventos.filter((e) => !FORA_DAS_REGRAS[e.fonte]) });
       for (const r of regras) {
         if (!r.ligada || !r.temLogica) continue;
         try {
