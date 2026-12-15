@@ -540,6 +540,24 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     return t;
   }
 
+  /** EXT (login) -> Nome, da aba Colaboradores (colunas Nome e "User ext"; não lê CPF). Para a tela trocar EXT por nome (15/12). */
+  async function nomesPorExt() {
+    const c = await cache.ler('colab:ext');
+    if (c) return c;
+    const t = {};
+    if (await P.existe(CFG.ABA_COLABORADORES)) {
+      const v = await P.ler(CFG.ABA_COLABORADORES, 'A1:Z');
+      const cab = (v[0] || []).map((x) => cel(x).trim().toLowerCase());
+      const cN = cab.findIndex((x) => /nome/.test(x)), cE = cab.findIndex((x) => /ext/.test(x));
+      if (cN >= 0 && cE >= 0) v.slice(1).forEach((r) => {
+        const n = cel((r || [])[cN]).trim(), e = cel((r || [])[cE]).trim().toLowerCase().replace(/\.+$/, '');
+        if (n && /[a-z]/.test(e) && !t[e]) t[e] = n;
+      });
+    }
+    await cache.gravar('colab:ext', t, 600);
+    return t;
+  }
+
   /* ---------- Volumoso × Sorting: coluna Tipo_pacote da aba Aduana/Auditoria ---------- */
   async function idsVolumoso() {
     const r = await lerAba('aduana', null);
@@ -597,8 +615,8 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
   const diaPronto = async (dia) => enxugar(await marcarTipos(await dadosDoDia(dia, false)));
   /** Responsáveis de todos os dias + colaboradores (a tela monta qualquer dia sozinha). */
   async function respTodos() {
-    const [mapa, colaboradoresLista, tipos] = await Promise.all([mapaResponsaveis(), colaboradores(), tiposColaboradores()]);
-    return { mapa, colaboradores: colaboradoresLista, tipos };
+    const [mapa, colaboradoresLista, tipos, nomesExt] = await Promise.all([mapaResponsaveis(), colaboradores(), tiposColaboradores(), nomesPorExt()]);
+    return { mapa, colaboradores: colaboradoresLista, tipos, nomesExt };
   }
   /** Primeira abertura: lista de dias, o dia pedido, classificações, regras e responsáveis — tudo junto. */
   async function carga(diaPedido) {

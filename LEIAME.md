@@ -203,6 +203,10 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   tentou atrelar, Rep) da Projeto_Faltante_Aduana.
   Bipe da Aduana: gaiola · Estado · EXT · número da rota (ID_rota); a placa não aparece mais. Se a aba **Faltante Aduana** tiver
   ID_rota_entrega/Data_entrega preenchidos, entra uma linha **Entrega** sempre no fim (mesmo depois das 48 h).
+  Quando uma regra classifica o pacote, os bipes **depois** do ponto em que ela decidiu ficam foscos (nunca antes do próprio
+  faltante). O EXT (login) aparece como **nome do colaborador** (aba Colaboradores: Nome + User ext) na linha do tempo, rota,
+  carrinho e Excel; sem cadastro, fica o EXT. A busca acha pelos dois. A tabela cabe na largura da tela (sem rolar para o lado)
+  e as etiquetas (tipo, janela aberta, sem sorting) ficam embaixo do ID.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
