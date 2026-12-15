@@ -205,8 +205,8 @@
     return lista.map((r) => Object.assign({}, r, { codigo: String(r.codigo || '').toUpperCase(), temLogica: typeof LOGICA[String(r.codigo || '').toUpperCase()] === 'function' }));
   }
 
-  /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke) e não mudam nenhuma regra. */
-  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true };
+  /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke, Entrega) e não mudam nenhuma regra (a R10 olha o Para Despachar). */
+  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true, entrega: true };
 
   window.REGRAS = {
     versao: Object.keys(LOGICA).length ? Object.keys(LOGICA).length + ' com lógica no código' : 'aguardando regras novas',

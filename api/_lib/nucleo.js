@@ -54,10 +54,11 @@ const FONTES = {
     extras: ['Ciclo'], derivar: (o) => { o['Gaiola'] = rotaDe(o['Gaiola'], o['Ciclo']); },
     texto: (g) => juntar(g('Gaiola') && 'gaiola ' + g('Gaiola'), g('Estado'), g('Rep auditoria')) },
   aduana: { planilha: 'dados', aba: 'Aduana/Auditoria', id: 'Shipment ID', data: 'Data auditoria', hora: 'Hora',
-    colunas: ['Shipment ID', 'Placa', 'Data auditoria', 'Hora', 'ID da rota', 'Estado', 'Rep auditoria', 'Tipo do pacote'],
-    origem: { 'Shipment ID': 'Shipment_ID', 'Data auditoria': 'Data', 'Rep auditoria': 'Rep_auditoria', 'Tipo do pacote': 'Tipo_pacote' },
+    colunas: ['Shipment ID', 'Placa', 'Data auditoria', 'Hora', 'ID da rota', 'Estado', 'Rep auditoria', 'Tipo do pacote', 'Rota (ID)'],
+    origem: { 'Shipment ID': 'Shipment_ID', 'Data auditoria': 'Data', 'Rep auditoria': 'Rep_auditoria', 'Tipo do pacote': 'Tipo_pacote', 'Rota (ID)': 'ID_rota' },
     extras: ['Gaiola', 'Ciclo'], derivar: (o) => { o['ID da rota'] = rotaDe(o['Gaiola'], o['Ciclo']); },
-    texto: (g) => juntar(g('ID da rota'), g('Estado'), g('Rep auditoria'), g('Placa') && 'placa ' + g('Placa')) },
+    // 15/12/2026: gaiola + Estado + EXT + número da rota (a placa não aparece mais)
+    texto: (g) => juntar(g('ID da rota') && 'gaiola ' + g('ID da rota'), g('Estado'), g('Rep auditoria'), g('Rota (ID)') && 'rota ' + g('Rota (ID)')) },
   ps: { planilha: 'dados', aba: 'Solução de Problema', id: 'ID do pacote', data: 'Data', hora: 'Hora',
     colunas: ['ID do pacote', 'Problema', 'Estado', 'Problem Solver', 'Hora', 'Data', 'Resolução', 'Status de resolução',
       'Origem de dano', 'Motivo', 'Tipo de dano', 'Tipo de caso', 'Rota sugerida', 'Motivo da exclusão', 'ID do caso'],
@@ -80,6 +81,12 @@ const FONTES = {
     colunas: ['Data', 'Hora', 'ID do pacote', 'Motivo', 'Gaiola certa', 'Gaiola que tentou', 'Rep'],
     origem: { 'ID do pacote': 'ID_pacote', 'Motivo': 'Motivo_erro', 'Gaiola certa': 'Gaiola_certa', 'Gaiola que tentou': 'Gaiola_tentou_atrelar' },
     texto: (g) => juntar(g('Motivo'), g('Gaiola certa') && 'certa ' + g('Gaiola certa'), g('Gaiola que tentou') && 'tentou ' + g('Gaiola que tentou'), g('Rep')) },
+  // 15/12/2026: entrega do pacote faltante (aba Faltante Aduana, colunas ID_rota_entrega e Data_entrega). Só linhas com
+  // Data_entrega viram registro; aparece sempre como ÚLTIMA linha da linha do tempo (mesmo depois das 48 h). Regras não usam.
+  entrega: { planilha: 'dados', aba: 'Faltante Aduana', id: 'Shipment ID', data: 'Data', hora: null, quando: 'Data de entrega',
+    colunas: ['Shipment ID', 'Data', 'Rota de entrega', 'Data de entrega'],
+    origem: { 'Shipment ID': 'Shipment_ID', 'Rota de entrega': 'ID_rota_entrega', 'Data de entrega': 'Data_entrega' },
+    texto: (g) => juntar('Entregue', g('Rota de entrega') && 'rota de entrega ' + g('Rota de entrega')) },
   inventario: { planilha: 'base', aba: 'Base Inventário', id: 'Pacote', data: 'Data', hora: 'Hora',
     colunas: ['Pacote', 'Situação', 'Área', 'Operador', 'Comentário', 'Data', 'Hora'],
     texto: (g) => juntar(g('Situação'), g('Área'), g('Operador'), g('Comentário')) },
@@ -227,7 +234,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
     if (D.getTime() < INICIO) throw new Error('A base começa em ' + CFG.INICIO + '.');
-    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n2'; // n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke. Mudar a janela (ou o formato) muda a chave e recalcula tudo
+    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n3'; // n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke · n3: texto novo da Aduana + Entrega. Mudar a janela (ou o formato) muda a chave e recalcula tudo
     // dia que já saiu da aba Aduana: abre pela FOTO
     if (fotos && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
     if (!forcar) { const c = await cache.ler(chave); if (c) return c; }
@@ -295,7 +302,9 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
       const sort = todos.find((e) => e.fonte === 'historico' && dmy(new Date(e.t)) === dia);
       const inicio = sort ? sort.t : D.getTime();
       const fim = inicio + CFG.JANELA_HORAS * 3600 * 1000;
-      const naJanela = todos.filter((e) => e.t >= inicio && e.t <= fim);
+      const naJanela = todos.filter((e) => e.fonte !== 'entrega' && e.t >= inicio && e.t <= fim);
+      const entregue = todos.filter((e) => e.fonte === 'entrega').pop(); // entrega: sempre a última linha (15/12)
+      if (entregue) naJanela.push(entregue);
       const car = naJanela.filter((e) => e.fonte === 'carrinho').pop(); // a mais recente na janela
       let carrinho = null;
       if (car) {
