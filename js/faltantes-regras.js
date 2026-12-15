@@ -48,6 +48,10 @@
     carrinhoAMais: (p) => p.eventos.find((e) => e.fonte === 'carrinho' && norm(e.dados['Estado']) === 'a mais') || null,
   };
 
+  const dois = (n) => String(n).padStart(2, '0');
+  const dataCurta = (d) => (d instanceof Date ? dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear() : '');
+  const horaCurta = (d) => (d instanceof Date ? dois(d.getHours()) + ':' + dois(d.getMinutes()) : '');
+
   const ERRO_AUDITORIA = 'Erro de Conteinerização + Erro de Auditoria de Carrinho';
   /** R01, R03 e R07 ganham o complemento quando o carrinho deu "A mais" (17/11). */
   const comAuditoria = (p, detalhe) => {
@@ -161,6 +165,16 @@
       const c = A.carrinhoAMais(p);
       return c ? 'Carrinho: A mais na vaga ' + (c.dados['Gaiola'] || '?') + ' · Faltante na Aduana na ' + (A.rotaFaltante(p) || '?') : false;
     },
+    // R10 (15/12/2026) — Faltante na Aduana no dia analisado e o PRÓXIMO registro da linha do tempo é "Para Despachar"
+    //       → Erro de Conteinerização. "Próximo" ignora outros registros da própria Aduana (mesma conferência).
+    'R10': (p) => {
+      const todos = p.eventosTodos || p.eventos;
+      const i = todos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante' && dataCurta(x.quando) === p.dia);
+      if (i < 0) return false;
+      const prox = todos.slice(i + 1).find((e) => e.fonte !== 'aduana' && e.fonte !== 'torre');
+      if (!prox || prox.fonte !== 'despachar') return false;
+      return 'Para Despachar às ' + horaCurta(prox.quando) + (prox.dados['Rep'] ? ' (' + prox.dados['Rep'] + ')' : '') + ' logo depois do faltante na Aduana às ' + horaCurta(todos[i].quando);
+    },
   };
 
   /* Regras iniciais, usadas enquanto a aba "Regras" não existe ou está vazia (mesmos campos da aba).
@@ -175,6 +189,7 @@
     { ordem: 7, codigo: 'R07', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Bipado no Histórico, bipado ou não na auditoria de carrinho, Faltante na Aduana e logo depois bipado no Histórico?', observacao: '"Logo depois" = o próximo registro depois do faltante (Torre e outros registros da Aduana não contam)', abas: 'Histórico, Auditoria de Carrinho, Aduana' },
     { ordem: 8, codigo: 'R08', ligada: true, resultado: 'Erro de Conteinerização + Erro de Auditoria de Carrinho', pergunta: 'Bipado no Histórico, A mais na Auditoria de Carrinho (achado em outra vaga) e Faltante na Aduana?', observacao: 'R01, R03 e R07 também mostram este resultado quando o carrinho deu A mais', abas: 'Histórico, Auditoria de Carrinho, Aduana' },
     { ordem: 9, codigo: 'R09', ligada: true, resultado: 'Risco de Allowance', pergunta: 'Bipado no sorting, Faltante na Aduana e o último registro no Inventário (dentro das 48 h) é Pendente?', observacao: 'Se depois foi Verificado no inventário, não entra', abas: 'Histórico, Aduana, Inventário' },
+    { ordem: 10, codigo: 'R10', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) aparece Para Despachar?', observacao: '"Logo depois" = o próximo registro depois do faltante (outros registros da Aduana não contam)', abas: 'Aduana, Para Despachar' },
   ];
 
   /** Junta a aba Regras com a LOGICA: cada linha ganha temLogica.
@@ -200,7 +215,8 @@
     /** Devolve { resultado, codigo, regra, detalhe }. O que nenhuma regra cobrir: "Regra em aberto". */
     classificar(p, regras) {
       // As abas novas da linha do tempo (15/12) não entram nas regras: as regras veem o pacote como antes.
-      if (p.eventos.some((e) => FORA_DAS_REGRAS[e.fonte])) p = Object.assign({}, p, { eventos: p.eventos.filter((e) => !FORA_DAS_REGRAS[e.fonte]) });
+      // A R10 (Para Despachar) olha a linha do tempo inteira em p.eventosTodos.
+      if (p.eventos.some((e) => FORA_DAS_REGRAS[e.fonte])) p = Object.assign({}, p, { eventosTodos: p.eventos, eventos: p.eventos.filter((e) => !FORA_DAS_REGRAS[e.fonte]) });
       for (const r of regras) {
         if (!r.ligada || !r.temLogica) continue;
         try {
