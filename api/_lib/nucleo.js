@@ -66,6 +66,20 @@ const FONTES = {
       'Tipo de caso': 'Tipo_de_caso', 'Rota sugerida': 'Rota_sugerida', 'Motivo da exclusão': 'Motivo_da_exclusao', 'ID do caso': 'ID_caso' },
     texto: (g) => juntar(g('Problema'), g('Estado'), g('Resolução'), g('Status de resolução'), g('Motivo'),
       g('Rota sugerida') && 'rota sugerida ' + g('Rota sugerida'), g('Problem Solver')) },
+  // 15/12/2026: três abas novas só para a linha do tempo (as regras não olham para elas — ver FORA_DAS_REGRAS em js/faltantes-regras.js)
+  bipinv: { planilha: 'dados', aba: 'Inventário', id: 'Shipment ID', data: 'Data', hora: 'Hora',
+    colunas: ['Shipment ID', 'Data', 'Hora', 'Zona', 'Rep', 'Status do inventário', 'Forma de bipagem', 'ID do inventário'],
+    origem: { 'Shipment ID': 'Shipment_ID', 'Zona': 'Zona_bipada', 'Rep': 'Rep_inventario', 'Status do inventário': 'Status_inventario',
+      'Forma de bipagem': 'Forma_bipagem', 'ID do inventário': 'ID_inventario' },
+    texto: (g) => juntar(g('Zona') && 'zona ' + g('Zona'), g('Status do inventário'), g('Rep'), g('Forma de bipagem'),
+      g('ID do inventário') && 'inventário ' + g('ID do inventário')) },
+  despachar: { planilha: 'dados', aba: 'Para Despachar', id: 'ID do pacote', data: 'Data', hora: 'Hora',
+    colunas: ['ID do pacote', 'Data', 'Hora', 'Status', 'Rep'], origem: { 'ID do pacote': 'ID_pacote' },
+    texto: (g) => juntar(g('Status'), g('Rep')) },
+  pokayoke: { planilha: 'dados', aba: 'Poka Yoke', id: 'ID do pacote', data: 'Data', hora: 'Hora',
+    colunas: ['Data', 'Hora', 'ID do pacote', 'Motivo', 'Gaiola certa', 'Gaiola que tentou', 'Rep'],
+    origem: { 'ID do pacote': 'ID_pacote', 'Motivo': 'Motivo_erro', 'Gaiola certa': 'Gaiola_certa', 'Gaiola que tentou': 'Gaiola_tentou_atrelar' },
+    texto: (g) => juntar(g('Motivo'), g('Gaiola certa') && 'certa ' + g('Gaiola certa'), g('Gaiola que tentou') && 'tentou ' + g('Gaiola que tentou'), g('Rep')) },
   inventario: { planilha: 'base', aba: 'Base Inventário', id: 'Pacote', data: 'Data', hora: 'Hora',
     colunas: ['Pacote', 'Situação', 'Área', 'Operador', 'Comentário', 'Data', 'Hora'],
     texto: (g) => juntar(g('Situação'), g('Área'), g('Operador'), g('Comentário')) },
@@ -213,7 +227,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
     if (D.getTime() < INICIO) throw new Error('A base começa em ' + CFG.INICIO + '.');
-    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n1'; // mudar a janela (ou o formato) muda a chave e recalcula tudo
+    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n2'; // n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke. Mudar a janela (ou o formato) muda a chave e recalcula tudo
     // dia que já saiu da aba Aduana: abre pela FOTO
     if (fotos && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
     if (!forcar) { const c = await cache.ler(chave); if (c) return c; }

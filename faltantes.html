@@ -124,6 +124,7 @@
   .aviso-foto { background: var(--amarelo-claro); border: 1px solid var(--amarelo); color: var(--preto); }
   .src.historico { color: var(--preto); } .src.aduana { color: var(--vermelho); } .src.carrinho { color: var(--ambar); }
   .src.ps { color: #5A3E8C; } .src.inventario { color: var(--verde); } .src.direcionamento { color: var(--cinza-apagado); }
+  .src.bipinv { color: #2E7D5B; } .src.despachar { color: #1F5FA8; } .src.pokayoke { color: #C0392B; }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-left: 4px; vertical-align: 1px; border: 1px solid currentColor; }
   .pill.man { color: var(--preto); background: var(--amarelo); border-color: var(--amarelo); }
   .pill.novo { color: var(--preto); background: var(--amarelo-claro); border-color: var(--amarelo); }
@@ -260,7 +261,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 <script>
 (() => {
   const CONFIG = { ATUALIZAR_MIN: 5, VERSAO_SEG: 60, JANELA_HORAS: 48 };
-  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', direcionamento: 'Direcionamento' };
+  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', direcionamento: 'Direcionamento', bipinv: 'Inventário (bipagem)', despachar: 'Para Despachar', pokayoke: 'Poka Yoke' };
   const SUGESTOES = ['Erro de conteinerização', 'Erro de conteinerização + erro na auditoria', 'Erro na puxada', 'Erro de puxada, etiqueta blanca',
     'Erro de aduana', 'Pacote Avariado', 'Pacote perdido', 'Pacote Perdido Risco de Allowance', 'Pacote no inventário - deslocado - ok'];
 
@@ -1211,7 +1212,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
 
   /* ---------- eventos ---------- */
-  $('#rodape').textContent = 'Dados da planilha "Projeto_Faltante_Aduana" (inventário e direcionamento: "Base SSP53"). Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
+  $('#rodape').textContent = 'Dados da planilha "Projeto_Faltante_Aduana" (Base Inventário e Direcionamento: "Base SSP53"; Inventário-bipagem, Para Despachar e Poka Yoke só na linha do tempo). Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
   $('#selDia').onchange = (e) => { salvarVistos(); S.dia = e.target.value; S.vistosAntes = null; S.filtro = null; S.pacotes = []; try { history.replaceState(null, '', '#' + encodeURIComponent(S.dia)); } catch (x) {} atualizar(false); };
   document.querySelectorAll('#menu a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.aba !== S.aba) trocarAba(a.dataset.aba); }; });
   $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; S.filtroPer = null; desenharModo(); atualizar(false); };
