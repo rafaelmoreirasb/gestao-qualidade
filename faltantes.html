@@ -732,7 +732,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
     const nResp = Object.keys(S.resp.mapa || {}).filter((k) => !ehFuncao(k) && S.resp.mapa[k]).length;
     return '<section class="card" id="errosResp"><div class="tools"><h2>Erros de conteinerização do dia por responsável' + (temTipo(S.pacotes) ? ' (volumoso)' : '') + '</h2>' + (NIVEL.responsaveis ? '<a href="#" id="irResp">' + (NIVEL.responsaveis === 'editar' ? 'Preencher' : 'Ver') + ' responsáveis por ilha ›</a>' : '') + '</div>' +
-      '<p class="note">' + (nResp ? '<b>' + nResp + '</b> ilha' + (nResp > 1 ? 's' : '') + ' com responsável em ' + esc(S.dia.slice(0, 5)) + '.' : 'Nenhum responsável preenchido para ' + esc(S.dia.slice(0, 5)) + '.') + ' A ilha é a letra da rota (A1, A2… = ilha A).</p>' +
       (erros.length ? '<div class="bars">' + [...porResp.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, ps]) => '<div class="row"><span class="t">' + esc(k) + '<span class="sub">' + esc(ps.map((p) => p.rota + ' · ' + p.id).join(' | ')) + '</span></span><span class="track"><span class="fill" style="display:block;width:' + (100 * ps.length / erros.length) + '%;background:var(--vermelho)"></span></span><span class="n">' + ps.length + '</span></div>').join('') + '</div>'
         : '<p class="note">Nenhum erro de conteinerização neste dia.</p>') + '</section>';
   }
@@ -1222,7 +1221,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
 
   /* ---------- eventos ---------- */
-  $('#rodape').textContent = 'Dados da planilha "Projeto_Faltante_Aduana" (Base Inventário e Direcionamento: "Base SSP53"; Inventário-bipagem, Para Despachar e Poka Yoke só na linha do tempo). Atualiza sozinho quando a planilha recebe dados novos (confere a cada ' + Math.round(CONFIG.VERSAO_SEG / 60) + ' min) e a cada ' + CONFIG.ATUALIZAR_MIN + ' min. Regras: ' + (window.REGRAS ? window.REGRAS.versao : '—') + '.';
+  $('#rodape').textContent = ''; // 15/12: sem texto no rodapé
   $('#selDia').onchange = (e) => { salvarVistos(); S.dia = e.target.value; S.vistosAntes = null; S.filtro = null; S.pacotes = []; try { history.replaceState(null, '', '#' + encodeURIComponent(S.dia)); } catch (x) {} atualizar(false); };
   document.querySelectorAll('#menu a').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.aba !== S.aba) trocarAba(a.dataset.aba); }; });
   $('#selModo').onchange = (e) => { S.modo = e.target.value; S.filtro = null; S.filtroPer = null; desenharModo(); atualizar(false); };

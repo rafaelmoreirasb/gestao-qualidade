@@ -213,7 +213,7 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   (O modo Período continua como antes.)
 - **Sem textos de ajuda e sem botões extras** (15/12/2026, dia e período): sem "Marcar bipes como vistos" (os bipes viram
   "vistos" sozinhos ao trocar de dia ou sair da aba), sem "Abrir a planilha", sem as notas do Quem errou, do filtro de tipo,
-  do Pacote a pacote e do Classificar rota inteira. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
+  do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, e sem o texto do rodapé. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
