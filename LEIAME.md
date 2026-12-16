@@ -216,6 +216,9 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
   cada rota uma vez; o número à direita é o total de pacotes.
+- **⬇ Relatório do dia (imagem)** (16/12/2026, só no modo Um dia, ao lado de Dia analisado): baixa um PNG com Sorting × Volumoso,
+  Quem errou, Resultado de cada faltante e Erros de conteinerização por responsável, sempre com todos os faltantes do dia
+  (ignora filtros). Desenhado no navegador, sem biblioteca e sem servidor.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).

@@ -253,6 +253,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     <label>Período<select id="selModo" aria-label="Período">
       <option value="dia">Um dia</option><option value="periodo">Escolher período (de … até …)</option></select></label>
     <label id="lblDia">Dia analisado<select id="selDia" aria-label="Dia analisado"></select></label>
+    <button id="btnRelatorio" type="button" title="Baixa uma imagem (PNG) com o resumo do dia: Sorting × Volumoso, Quem errou, Resultado de cada faltante e Erros por responsável">⬇ Relatório do dia (imagem)</button>
     <label id="lblDe" hidden>De<input type="date" id="perDe" aria-label="Primeiro dia do período"></label>
     <label id="lblAte" hidden>Até<input type="date" id="perAte" aria-label="Último dia do período"></label>
   </div>
@@ -544,6 +545,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     if (S.modo !== 'dia' && S.modo !== 'periodo') S.modo = 'periodo';
     $('#selModo').value = S.modo;
     $('#lblDia').hidden = S.modo !== 'dia';
+    ligarRelatorio();
     $('#lblDe').hidden = $('#lblAte').hidden = S.modo !== 'periodo';
     if (!S.perAte) { // começa nos últimos 7 dias até o dia mais recente com faltantes
       const fim = dataDe((S.dias[0] && S.dias[0].dia) || S.dia) || new Date();
@@ -1047,6 +1049,106 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         (temResp() && cobravel(p) && ehErroCont(resultado(p)) && respDe(p) ? '<span class="pill sem" style="margin-left:0">cobrar: ' + esc(respDe(p)) + '</span>' : '') + (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
       celulaCarrinho(p) + res + '<td class="tl">' + tl + '</td>' + ed + '</tr>';
   }
+  /* ---------- Relatório do dia em imagem PNG (16/12/2026) ----------
+     Sorting × Volumoso, Quem errou, Resultado de cada faltante e Erros de conteinerização por responsável.
+     Sempre com TODOS os faltantes do dia (ignora filtros da tela). Desenhado num <canvas>, sem biblioteca e sem servidor. */
+  function ligarRelatorio() {
+    const b = $('#btnRelatorio'); if (!b) return;
+    b.hidden = S.modo !== 'dia';
+    b.onclick = () => {
+      if (!S.pacotes || !S.dia) { aviso('Escolha um dia primeiro.'); return; }
+      try { relatorioImagem(); } catch (e) { aviso('Não consegui gerar a imagem: ' + e.message, true); }
+    };
+  }
+  function relatorioImagem() {
+    const css = getComputedStyle(document.documentElement);
+    const cor = (c) => { const m = String(c).match(/^var\((--[\w-]+)\)$/); return m ? (css.getPropertyValue(m[1]).trim() || '#999') : c; };
+    const fonte = getComputedStyle(document.body).fontFamily || 'Arial, sans-serif';
+    const ps = S.pacotes, total = ps.length;
+    const nTipo = (t) => ps.filter((x) => (x.tipo || '') === t).length;
+    const partes = [{ nome: 'Sorting', n: nTipo('Sorting'), cor: COR_TIPO.Sorting }, { nome: 'Volumoso', n: nTipo('Volumoso'), cor: COR_TIPO.Volumoso }];
+    if (nTipo('')) partes.push({ nome: 'Sem tipo', n: nTipo(''), cor: COR_TIPO[''] });
+    const g = new Map();
+    ps.forEach((p) => { const r = resultado(p), k = norm(r), o = g.get(k) || { nome: r, n: 0, Sorting: 0, Volumoso: 0, '': 0 }; o.n++; o[p.tipo === 'Sorting' || p.tipo === 'Volumoso' ? p.tipo : '']++; g.set(k, o); });
+    const res = [...g.values()].sort((a, b) => b.n - a.n);
+    const erros = ps.filter((p) => cobravel(p) && ehErroCont(resultado(p)));
+    const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
+    const resp = [...porResp.entries()].sort((a, b) => b[1].length - a[1].length);
+
+    const W = 1200, M = 40, ESC = 2, LIN = 44;
+    const H = 126 + 300 + (70 + Math.max(1, res.length) * LIN) + 20 + (70 + Math.max(1, resp.length) * 60) + 36;
+    const cv = document.createElement('canvas'); cv.width = W * ESC; cv.height = H * ESC;
+    const c = cv.getContext('2d'); c.scale(ESC, ESC);
+    const txt = (t, x, y, tam, peso, cr, al) => { c.font = (peso || 400) + ' ' + tam + 'px ' + fonte; c.fillStyle = cr || '#1a1a1a'; c.textAlign = al || 'left'; c.textBaseline = 'middle'; c.fillText(String(t), x, y); };
+    const corta = (t, max, tam, peso) => { c.font = (peso || 400) + ' ' + tam + 'px ' + fonte; let s = String(t); if (c.measureText(s).width <= max) return s; while (s.length && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+    const caixa = (x, y, w, h) => { c.fillStyle = '#fff'; c.strokeStyle = '#e3e3e3'; c.lineWidth = 1; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 10) : c.rect(x, y, w, h); c.fill(); c.stroke(); };
+    const pct = (k) => total ? Math.round(100 * k / total) + '%' : '—';
+
+    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, W, H);
+    // cabeçalho DHL
+    c.fillStyle = '#FFCC00'; c.fillRect(0, 0, W, 96);
+    c.fillStyle = '#D40511'; c.fillRect(0, 96, W, 6);
+    txt('Faltante Aduana · SSP53', M, 38, 30, 800, '#D40511');
+    txt('Relatório do dia ' + S.dia, M, 72, 20, 700, '#1a1a1a');
+    const agora = new Date();
+    txt('Gerado em ' + pad(agora.getDate()) + '/' + pad(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + pad(agora.getHours()) + ':' + pad(agora.getMinutes()), W - M, 72, 15, 400, '#333', 'right');
+    let y = 126;
+
+    // Sorting × Volumoso
+    const wA = 640;
+    caixa(M, y, wA, 280); txt('Sorting × Volumoso', M + 20, y + 26, 17, 700);
+    const cx = M + 130, cy = y + 160, R = 95, r = 58;
+    let ang = -Math.PI / 2;
+    if (total) partes.forEach((p) => { if (!p.n) return; const a2 = ang + 2 * Math.PI * p.n / total; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, ang, a2); c.closePath(); c.fillStyle = p.cor; c.fill(); ang = a2; });
+    else { c.beginPath(); c.arc(cx, cy, R, 0, 2 * Math.PI); c.fillStyle = '#ddd'; c.fill(); }
+    c.beginPath(); c.arc(cx, cy, r, 0, 2 * Math.PI); c.fillStyle = '#fff'; c.fill();
+    txt(fmt(total), cx, cy - 8, 32, 800, '#1a1a1a', 'center'); txt('faltantes', cx, cy + 20, 13, 400, '#666', 'center');
+    partes.forEach((p, i) => { const ly = y + 110 + i * 40; c.fillStyle = p.cor; c.fillRect(M + 270, ly - 9, 18, 18); txt(p.nome, M + 298, ly, 18, 400); txt(fmt(p.n) + ' · ' + pct(p.n), M + 600, ly, 18, 700, '#1a1a1a', 'right'); });
+    // Quem errou
+    const xB = M + wA + 20, wB = W - M - xB;
+    caixa(xB, y, wB, 280); txt('Quem errou: DHL · Diaristas · Full', xB + 20, y + 26, 17, 700);
+    ['DHL', 'Diaristas', 'Full'].forEach((t, i) => { const ly = y + 90 + i * 55; txt(t, xB + 20, ly, 17); c.fillStyle = '#e6e6e6'; c.fillRect(xB + 130, ly - 6, wB - 210, 12); txt('—', xB + wB - 25, ly, 17, 700, '#666', 'right'); });
+    y += 300;
+
+    // Resultado de cada faltante
+    const hR = 70 + Math.max(1, res.length) * LIN;
+    caixa(M, y, W - 2 * M, hR); txt('Resultado de cada faltante', M + 20, y + 28, 19, 700);
+    c.fillStyle = COR_TIPO.Sorting; c.fillRect(W - M - 300, y + 20, 14, 14); txt('Sorting', W - M - 280, y + 27, 14);
+    c.fillStyle = COR_TIPO.Volumoso; c.fillRect(W - M - 190, y + 20, 14, 14); txt('Volumoso', W - M - 170, y + 27, 14);
+    const maxR = Math.max(1, ...res.map((x) => x.n)), xBar = M + 420, wBar = W - 2 * M - 420 - 80;
+    if (!res.length) txt('Nenhum faltante neste dia.', M + 20, y + 80, 16, 400, '#666');
+    res.forEach((x, i) => {
+      const ly = y + 70 + i * LIN + LIN / 2 - 8;
+      c.fillStyle = cor(COR(x.nome)); c.fillRect(M + 20, ly - 6, 12, 12);
+      txt(corta(x.nome, 360, 16, 600), M + 40, ly - 7, 16, 600);
+      txt('Sorting ' + x.Sorting + ' · Volumoso ' + x.Volumoso + (x[''] ? ' · sem tipo ' + x[''] : ''), M + 40, ly + 12, 12, 400, '#777');
+      let xx = xBar;
+      [['Sorting', COR_TIPO.Sorting], ['Volumoso', COR_TIPO.Volumoso], ['', COR_TIPO['']]].forEach(([k, cr]) => { const w = wBar * x[k] / maxR; if (w) { c.fillStyle = cr; c.fillRect(xx, ly - 7, w, 16); xx += w; } });
+      txt(fmt(x.n), W - M - 25, ly, 18, 800, '#1a1a1a', 'right');
+    });
+    y += hR + 20;
+
+    // Erros de conteinerização por responsável
+    const hE = 70 + Math.max(1, resp.length) * 60;
+    caixa(M, y, W - 2 * M, hE); txt('Erros de conteinerização do dia por responsável (volumoso)', M + 20, y + 28, 19, 700);
+    if (!resp.length) txt('Nenhum erro de conteinerização neste dia.', M + 20, y + 80, 16, 400, '#666');
+    const maxE = Math.max(1, ...resp.map(([, l]) => l.length));
+    resp.forEach(([nome, l], i) => {
+      const ly = y + 75 + i * 60 + 12;
+      txt(corta(nome, 360, 16, 700), M + 20, ly - 8, 16, 700);
+      txt(corta([...new Set(l.map((p) => p.rota))].join(' | '), 380, 13), M + 20, ly + 13, 13, 400, '#666');
+      c.fillStyle = '#e6e6e6'; c.fillRect(xBar, ly - 7, wBar, 14);
+      c.fillStyle = cor('var(--vermelho)') || '#D40511'; c.fillRect(xBar, ly - 7, wBar * l.length / maxE, 14);
+      txt(fmt(l.length), W - M - 25, ly, 18, 800, '#1a1a1a', 'right');
+    });
+
+    cv.toBlob((blob) => {
+      if (!blob) { aviso('Não consegui gerar a imagem.', true); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Relatorio_Faltante_Aduana_' + S.dia.replace(/\//g, '-') + '.png';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+  }
+
   /* ---------- exportar o "Pacote a pacote" para Excel (10/12/2026) ---------- */
   // Exporta exatamente os pacotes que a tabela mostra (filtro de resultado, Volumoso/Sorting, só conflitos e busca).
   // No período vai tudo, mesmo o que passa dos 600 que aparecem na tela. O .xlsx é montado aqui no navegador, sem biblioteca.

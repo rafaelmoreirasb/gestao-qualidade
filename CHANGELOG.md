@@ -110,3 +110,4 @@
 | 15/12/2026 | Faltante Aduana (menos texto na tela, partes 1–3) aprovado | Testado no link de teste e levado para o main (link oficial). |
 | 16/12/2026 | Faltante Aduana (menos texto, parte 4) | Sai a frase "Clique numa barra para filtrar a tabela…" do Resultado de cada faltante e a frase "Filtro: X — só os pacotes…" de Classificar rota inteira (fica só o botão Limpar filtro). Em Erros de conteinerização do dia por responsável, embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1), sem o ID do pacote. Só faltantes.html. |
 | 16/12/2026 | Faltante Aduana (menos texto, parte 4) aprovado | Testado no link de teste e levado para o main (link oficial). |
+| 16/12/2026 | Faltante Aduana (relatório do dia em imagem) | Botão "⬇ Relatório do dia (imagem)" no modo Um dia: PNG com Sorting × Volumoso, Quem errou, Resultado de cada faltante e Erros por responsável (todos os faltantes do dia). Só faltantes.html. |
