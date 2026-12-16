@@ -112,3 +112,4 @@
 | 16/12/2026 | Faltante Aduana (menos texto, parte 4) aprovado | Testado no link de teste e levado para o main (link oficial). |
 | 16/12/2026 | Faltante Aduana (relatório do dia em imagem) | Botão "⬇ Relatório do dia (imagem)" no modo Um dia: PNG com Sorting × Volumoso, Quem errou, Resultado de cada faltante e Erros por responsável (todos os faltantes do dia). Só faltantes.html. |
 | 16/12/2026 | Faltante Aduana (regras R03, R06 e R09 excluídas) | Lógica das três regras removida de js/faltantes-regras.js (as outras mantêm o número). Pacotes que caíam nelas vão para a próxima regra ou ficam em aberto; classificações manuais não mudam. Linhas da aba Regras (Base SSP53) apagadas na aprovação. |
+| 16/12/2026 | Faltante Aduana (Relatório do dia em imagem; R03, R06 e R09 excluídas) aprovado | Testado no link de teste e levado para o main (link oficial); linhas R03, R06 e R09 apagadas da aba Regras (Base SSP53). |
