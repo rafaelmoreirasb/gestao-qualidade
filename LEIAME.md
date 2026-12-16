@@ -214,12 +214,17 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
 - **Sem textos de ajuda e sem botões extras** (15/12/2026, dia e período): sem "Marcar bipes como vistos" (os bipes viram
   "vistos" sozinhos ao trocar de dia ou sair da aba), sem "Abrir a planilha", sem as notas do Quem errou, do filtro de tipo,
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
+- **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
+  cada rota uma vez; o número à direita é o total de pacotes.
+- **⬇ Relatório do dia (imagem)** (16/12/2026, só no modo Um dia, ao lado de Dia analisado): baixa um PNG com Sorting × Volumoso,
+  Quem errou, Resultado de cada faltante e Erros de conteinerização por responsável, sempre com todos os faltantes do dia
+  (ignora filtros). Desenhado no navegador, sem biblioteca e sem servidor.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
-- **Classificação**: regras R01–R11 (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
+- **Classificação**: regras R01, R02, R04, R05, R07, R08, R10 e R11 (R03, R06 e R09 excluídas em 16/12/2026) (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
   mão (a manual vence; em conflito o painel pergunta qual manter). Embaixo do resultado aparece só "Regra R0X".
-  R01 e R03 usam a Torre de Aduana, desativada desde 06/11/2026: hoje não disparam. A R04 (Produto Avariado: faltante na
+  R01 usa a Torre de Aduana, desativada desde 06/11/2026: hoje não dispara. A R04 (Produto Avariado: faltante na
   Aduana e depois Problem Solving "Pacote avariado / Não reparado") não usa mais a Torre desde 10/12/2026.
 - **Classificar rota inteira**: mesma classificação para todos os faltantes de uma rota (segue o filtro de Resultado, Tipo e
   "só conflitos"; quem já foi classificado fica como está).
