@@ -149,3 +149,13 @@ O Rafael decidiu em 07/11 trocar por regras novas; ficam aqui só como referênc
 - P05/P06 sem bipe no sorting: regra provisória.
 - P07 (48364043262): regra em aberto.
 - Regras para **separáveis** ainda não estão documentadas aqui (estavam só no código do painel antigo).
+
+## Quem é cobrado (16/12/2026)
+
+| Regra | Cobrado |
+|---|---|
+| R05, R07, R10 | Líder da ilha do dia (aba Responsáveis por ilha; ilha = letra da rota) |
+| R08 | Líder da ilha + quem registrou o pacote "A mais" na Auditoria de Carrinho |
+| R01, R02, R04, R11 | ninguém |
+
+Vale para Volumoso e Sorting. Se a classificação manual for diferente do resultado da regra, ninguém é cobrado no pacote.

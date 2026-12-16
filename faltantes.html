@@ -120,6 +120,7 @@
   td.idc { white-space: normal; } td.idc > b { display: block; font-weight: 700; }
   td.idc .pill { margin: 4px 4px 0 0; } td.idc .pill.aberta, td.idc .pill.sem { display: table; margin-left: 0; white-space: normal; }
   .tl li.depois { opacity: .38; }
+  td.res .cobra { color: var(--vermelho); font-weight: 400; }
   td.rota b { font-family: var(--f-mono); font-weight: 700; }
   .tl ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
   .tl li { display: grid; grid-template-columns: 5.6rem 6.2rem minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; font-size: 12px; padding: 2px 4px; border-radius: 3px; font-weight: 400; }
@@ -206,7 +207,7 @@
   .legenda .q { width: 14px; height: 14px; border-radius: 3px; }
   .legenda b { font-family: var(--f-mono); }
   .quem .lin { display: grid; grid-template-columns: 6.5rem 1fr 3rem; gap: 8px; align-items: center; font-size: 14px; }
-  .quem .track { height: 10px; border-radius: 5px; background: var(--cinza-linha); }
+  .quem .track { height: 10px; border-radius: 5px; background: var(--cinza-linha); overflow: hidden; }
   .quem .n { font-family: var(--f-mono); text-align: right; color: var(--cinza-apagado); }
   details.card > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
   details.card > summary::-webkit-details-marker { display: none; }
@@ -323,6 +324,40 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     aba: 'faltantes', respDia: '', respAba: null, respSeg: null, respLinhas: [], respErro: '' };
   const manualDe = (p) => S.manual[p.dia + '|' + p.id] || S.manual['*|' + p.id] || null;
   const resultado = (p) => { const m = manualDe(p); return m && m.classificacao ? m.classificacao : p.regra.resultado; };
+  /* Quem é cobrado (16/12/2026): R05, R07 e R10 → líder da ilha do dia; R08 → líder da ilha + quem registrou o pacote "A mais"
+     na Auditoria de Carrinho. Vale para Volumoso e Sorting. Classificação manual diferente da regra → ninguém é cobrado. */
+  const COBRA = { R05: ['lider'], R07: ['lider'], R08: ['lider', 'auditor'], R10: ['lider'] };
+  function tipoColab(nome) {
+    const T = (S.respTodos && S.respTodos.tipos) || (S.respAba && S.respAba.tipos) || {};
+    const t = String(T[nome] || '').trim().toLowerCase();
+    if (!t) return '';
+    if (t.startsWith('diar')) return 'Diarista';
+    if (t.startsWith('full')) return 'Full';
+    if (t.startsWith('dhl')) return 'DHL';
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function cobrados(p) {
+    const q = COBRA[p.regra && p.regra.codigo];
+    if (!q) return [];
+    const m = manualDe(p);
+    if (m && m.classificacao && norm(m.classificacao) !== norm(p.regra.resultado)) return [];
+    const out = [];
+    if (q.includes('lider')) { const n = respDe(p); out.push({ nome: n, papel: 'líder ilha ' + (ilhaDe(p.rota) || '?'), tipo: n ? tipoColab(n) : '' }); }
+    if (q.includes('auditor')) {
+      const c = p.eventos.find((e) => e.fonte === 'carrinho' && norm((e.dados || {})['Estado']) === 'a mais');
+      const ext = c ? String(c.dados['Rep auditoria'] || '').trim() : '';
+      const n = ext ? comNomes(ext) : '';
+      out.push({ nome: n, papel: 'auditoria de carrinho', tipo: n ? tipoColab(n) : '' });
+    }
+    return out;
+  }
+  const textoCobrado = (c) => (c.nome || 'sem ' + (c.papel.startsWith('líder') ? 'líder cadastrado' : 'nome')) + ' (' + c.papel + (c.tipo ? ' · ' + c.tipo : '') + ')';
+  /** Conta as cobranças por tipo de colaborador (para o quadro "Quem errou"). */
+  function contaQuem(ps) {
+    const n = { DHL: 0, Diaristas: 0, Full: 0, outros: 0 };
+    ps.forEach((p) => cobrados(p).forEach((c) => { const k = c.tipo === 'DHL' ? 'DHL' : c.tipo === 'Diarista' ? 'Diaristas' : c.tipo === 'Full' ? 'Full' : 'outros'; n[k]++; }));
+    return n;
+  }
 
   /* ---------- dados (vêm do servidor: api/faltantes.js) ---------- */
   function prepararPacotes(dados, regras) {
@@ -599,7 +634,9 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const partes = [{ nome: 'Sorting', n: n('Sorting'), cor: COR_TIPO.Sorting }, { nome: 'Volumoso', n: n('Volumoso'), cor: COR_TIPO.Volumoso }];
     const semTipo = n(''); if (semTipo) partes.push({ nome: 'Sem tipo', n: semTipo, cor: COR_TIPO[''] });
     const pct = (k) => total ? Math.round(100 * k / total) + '%' : '—';
-    const quem = ['DHL', 'Diaristas', 'Full'].map((t) => '<div class="lin"><span>' + t + '</span><span class="track"></span><span class="n">—</span></div>').join('');
+    const cq = contaQuem(itens), maxQ = Math.max(1, cq.DHL, cq.Diaristas, cq.Full, cq.outros);
+    const linQ = (t, v) => '<div class="lin"><span>' + t + '</span><span class="track"><span class="fill" style="display:block;height:100%;width:' + (100 * v / maxQ) + '%;background:var(--vermelho)"></span></span><span class="n">' + fmt(v) + '</span></div>';
+    const quem = linQ('DHL', cq.DHL) + linQ('Diaristas', cq.Diaristas) + linQ('Full', cq.Full) + (cq.outros ? linQ('Sem tipo/sem nome', cq.outros) : '');
     return '<section class="indic' + (semTotal ? ' sem-total' : '') + '" aria-label="Indicadores">' +
       (semTotal ? '' : '<div class="card"><h3>Total de faltantes</h3><div class="grande">' + fmt(total) + '</div><div class="note">' + esc(rotulo) + '</div></div>') +
       '<div class="card"><h3>Sorting × Volumoso</h3><div class="rosca">' + rosca(partes, total) + '<div class="legenda">' +
@@ -730,12 +767,17 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   /** Aba Faltantes: só o resumo dos erros de conteinerização do dia por responsável (o preenchimento fica na aba Responsáveis). */
   function cartaoResponsaveis() {
     if (!S.resp) return '';
-    const erros = S.pacotes.filter((p) => doTipo(p) && cobravel(p) && ehErroCont(resultado(p)));
-    const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
-    const nResp = Object.keys(S.resp.mapa || {}).filter((k) => !ehFuncao(k) && S.resp.mapa[k]).length;
-    return '<section class="card" id="errosResp"><div class="tools"><h2>Erros de conteinerização do dia por responsável' + (temTipo(S.pacotes) ? ' (volumoso)' : '') + '</h2>' + (NIVEL.responsaveis ? '<a href="#" id="irResp">' + (NIVEL.responsaveis === 'editar' ? 'Preencher' : 'Ver') + ' responsáveis por ilha ›</a>' : '') + '</div>' +
-      (erros.length ? '<div class="bars">' + [...porResp.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, ps]) => '<div class="row"><span class="t">' + esc(k) + '<span class="sub">' + esc([...new Set(ps.map((p) => p.rota))].join(' | ')) + '</span></span><span class="track"><span class="fill" style="display:block;width:' + (100 * ps.length / erros.length) + '%;background:var(--vermelho)"></span></span><span class="n">' + ps.length + '</span></div>').join('') + '</div>'
-        : '<p class="note">Nenhum erro de conteinerização neste dia.</p>') + '</section>';
+    const porPessoa = cobrancasPorPessoa(S.pacotes.filter(doTipo));
+    const tot = porPessoa.reduce((a, x) => a + x.ps.length, 0);
+    return '<section class="card" id="errosResp"><div class="tools"><h2>Cobranças do dia por pessoa</h2>' + (NIVEL.responsaveis ? '<a href="#" id="irResp">' + (NIVEL.responsaveis === 'editar' ? 'Preencher' : 'Ver') + ' responsáveis por ilha ›</a>' : '') + '</div>' +
+      (porPessoa.length ? '<div class="bars">' + porPessoa.map((x) => '<div class="row"><span class="t">' + esc(x.rot) + '<span class="sub">' + esc([...new Set(x.ps.map((p) => p.rota))].join(' | ')) + '</span></span><span class="track"><span class="fill" style="display:block;width:' + (100 * x.ps.length / Math.max(1, porPessoa[0].ps.length)) + '%;background:var(--vermelho)"></span></span><span class="n">' + x.ps.length + '</span></div>').join('') + '</div>'
+        : '<p class="note">Ninguém para cobrar neste dia.</p>') + '</section>';
+  }
+  /** Agrupa as cobranças por pessoa (nome + papel), da maior para a menor. */
+  function cobrancasPorPessoa(ps) {
+    const g = new Map();
+    ps.forEach((p) => cobrados(p).forEach((c) => { const rot = textoCobrado(c); if (!g.has(rot)) g.set(rot, { rot, ps: [] }); g.get(rot).ps.push(p); }));
+    return [...g.values()].sort((a, b) => b.ps.length - a.ps.length);
   }
 
   /** Campo do nome: lista com os nomes da aba Colaboradores (sem a aba: texto livre). Mantém um nome antigo que não está na lista. */
@@ -1035,6 +1077,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (temMan && !conf && norm(p.regra.resultado) !== norm(man.classificacao) && !/em aberto/i.test(p.regra.resultado) ? '<span class="sub">Regra: ' + esc(p.regra.resultado) + ' (você decidiu manter a sua)</span>' : '') +
       // embaixo do resultado: só o número da regra (25/11); a pergunta completa fica em "Regras em uso"
       (!temMan && p.regra.codigo ? '<span class="sub">Regra ' + esc(p.regra.codigo) + '</span>' : '') +
+      (cobrados(p).length ? '<span class="sub cobra"><b>Cobrar:</b> ' + esc(cobrados(p).map(textoCobrado).join(' · ')) + '</span>' : '') +
       (!temMan && !p.regra.codigo && p.regra.detalhe ? '<span class="sub">' + esc(p.regra.detalhe) + '</span>' : '') +
       (temMan && man.quem ? '<span class="sub">por ' + esc(man.quem) + '</span>' : '') + '</td>';
     const corte = p.corte == null ? -1 : p.corte;
@@ -1046,7 +1089,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (p.temSorting ? '' : '<span class="pill sem">sem sorting no dia</span>') + (p.janelaFechada ? '' : '<span class="pill aberta">janela aberta até ' + curto(p.fim) + '</span>') + '</td>' +
       '<td class="rota"><b>' + esc(p.rota) + '</b><span class="sub">' + esc(String(p.horaAduana).slice(0, 5)) + ' · ' + esc(comNomes(p.rep)) + '</span>' +
         (temResp() && ilhaDe(p.rota) ? '<span class="sub">Ilha ' + esc(ilhaDe(p.rota)) + ' · ' + (respDe(p) ? 'resp.: <b>' + esc(respDe(p)) + '</b>' : 'sem responsável') + '</span>' : '') +
-        (temResp() && cobravel(p) && ehErroCont(resultado(p)) && respDe(p) ? '<span class="pill sem" style="margin-left:0">cobrar: ' + esc(respDe(p)) + '</span>' : '') + (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
+        (p.vezesFaltante > 1 ? '<span class="sub">faltante ' + p.vezesFaltante + 'x no dia</span>' : '') + '</td>' +
       celulaCarrinho(p) + res + '<td class="tl">' + tl + '</td>' + ed + '</tr>';
   }
   /* ---------- Relatório do dia em imagem PNG (16/12/2026) ----------
@@ -1071,9 +1114,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const g = new Map();
     ps.forEach((p) => { const r = resultado(p), k = norm(r), o = g.get(k) || { nome: r, n: 0, Sorting: 0, Volumoso: 0, '': 0 }; o.n++; o[p.tipo === 'Sorting' || p.tipo === 'Volumoso' ? p.tipo : '']++; g.set(k, o); });
     const res = [...g.values()].sort((a, b) => b.n - a.n);
-    const erros = ps.filter((p) => cobravel(p) && ehErroCont(resultado(p)));
-    const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
-    const resp = [...porResp.entries()].sort((a, b) => b[1].length - a[1].length);
+    const resp = cobrancasPorPessoa(ps).map((x) => [x.rot, x.ps]); // 16/12: cobranças por pessoa (R05, R07, R08, R10)
+    const cq = contaQuem(ps), maxQ = Math.max(1, cq.DHL, cq.Diaristas, cq.Full);
 
     const W = 1200, M = 40, ESC = 2, LIN = 44;
     const H = 126 + 300 + (70 + Math.max(1, res.length) * LIN) + 20 + (70 + Math.max(1, resp.length) * 60) + 36;
@@ -1107,7 +1149,9 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     // Quem errou
     const xB = M + wA + 20, wB = W - M - xB;
     caixa(xB, y, wB, 280); txt('Quem errou: DHL · Diaristas · Full', xB + 20, y + 26, 17, 700);
-    ['DHL', 'Diaristas', 'Full'].forEach((t, i) => { const ly = y + 90 + i * 55; txt(t, xB + 20, ly, 17); c.fillStyle = '#e6e6e6'; c.fillRect(xB + 130, ly - 6, wB - 210, 12); txt('—', xB + wB - 25, ly, 17, 700, '#666', 'right'); });
+    ['DHL', 'Diaristas', 'Full'].forEach((t, i) => { const ly = y + 90 + i * 55; txt(t, xB + 20, ly, 17); c.fillStyle = '#e6e6e6'; c.fillRect(xB + 130, ly - 6, wB - 210, 12);
+      c.fillStyle = cor('var(--vermelho)') || '#D40511'; c.fillRect(xB + 130, ly - 6, (wB - 210) * cq[t] / maxQ, 12); txt(fmt(cq[t]), xB + wB - 25, ly, 17, 700, '#1a1a1a', 'right'); });
+    if (cq.outros) txt('+ ' + fmt(cq.outros) + ' sem tipo/sem nome cadastrado', xB + 20, y + 255, 13, 400, '#666');
     y += 300;
 
     // Resultado de cada faltante
@@ -1130,8 +1174,8 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 
     // Erros de conteinerização por responsável
     const hE = 70 + Math.max(1, resp.length) * 60;
-    caixa(M, y, W - 2 * M, hE); txt('Erros de conteinerização do dia por responsável (volumoso)', M + 20, y + 28, 19, 700);
-    if (!resp.length) txt('Nenhum erro de conteinerização neste dia.', M + 20, y + 80, 16, 400, '#666');
+    caixa(M, y, W - 2 * M, hE); txt('Cobranças do dia por pessoa', M + 20, y + 28, 19, 700);
+    if (!resp.length) txt('Ninguém para cobrar neste dia.', M + 20, y + 80, 16, 400, '#666');
     const maxE = Math.max(1, ...resp.map(([, l]) => l.length));
     resp.forEach(([nome, l], i) => {
       const ly = y + 75 + i * 60 + 12;
@@ -1163,7 +1207,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   }
   function linhasExportar(ps) {
     const cab = ['Dia', 'Shipment', 'Tipo', 'Rota', 'Hora aduana', 'Rep', 'Ilha', 'Responsável da ilha', 'Auditoria de carrinho', 'Auditor', 'Resultado', 'Regra',
-      'Classificado por você', 'Raciocínio', 'Quem classificou', 'Início do sorting', 'Bipes na janela', 'Linha do tempo'];
+      'Classificado por você', 'Raciocínio', 'Quem classificou', 'Cobrado(s)', 'Início do sorting', 'Bipes na janela', 'Linha do tempo'];
     const linhas = ps.map((p) => {
       const man = manualDe(p) || {};
       const c = p.carrinho;
@@ -1171,7 +1215,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       const tl = p.eventos.map((e) => curto(e.quando) + ' · ' + (NOMES[e.fonte] || e.fonte) + ' · ' + comNomes(e.texto)).join('\n');
       return [p.dia || S.dia || '', p.id, p.tipo || '', p.rota || '', String(p.horaAduana || '').slice(0, 5), comNomes(p.rep || ''), ilhaDe(p.rota), respDe(p),
         !('carrinho' in p) ? '' : (c ? 'Sim' : 'Não'), c ? comNomes(c.auditor || '') : '', resultado(p), (p.regra && p.regra.codigo) || '',
-        man.classificacao ? 'Sim' : 'Não', man.raciocinio || '', man.quem || '', ini, p.eventos.length, tl];
+        man.classificacao ? 'Sim' : 'Não', man.raciocinio || '', man.quem || '', cobrados(p).map(textoCobrado).join(' · '), ini, p.eventos.length, tl];
     });
     return [cab].concat(linhas);
   }
@@ -1179,7 +1223,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   function baixarXlsx(nomeArq, linhas) {
     const xml = (t) => String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const col = (i) => { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; };
-    const larg = [11, 18, 11, 11, 11, 18, 6, 22, 12, 22, 30, 8, 12, 40, 18, 14, 10, 70];
+    const larg = [11, 18, 11, 11, 11, 18, 6, 22, 12, 22, 30, 8, 12, 40, 18, 40, 14, 10, 70];
     const ult = col(linhas[0].length - 1) + linhas.length;
     const rows = linhas.map((l, r) => '<row r="' + (r + 1) + '">' + l.map((v, c) => {
       const ref = col(c) + (r + 1), st = r === 0 ? ' s="1"' : ' s="2"';

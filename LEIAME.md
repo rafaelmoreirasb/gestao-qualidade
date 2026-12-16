@@ -216,6 +216,11 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
   cada rota uma vez; o número à direita é o total de pacotes.
+- **Cobrança** (16/12/2026): R05, R07 e R10 cobram o **líder da ilha** do dia (aba Responsáveis por ilha, letra da rota); R08 cobra o
+  líder da ilha **e** quem registrou o pacote "A mais" na Auditoria de Carrinho. Vale para Volumoso e Sorting. Classificação
+  manual diferente da regra = ninguém cobrado. Aparece em "Cobrar:" na coluna Resultado, no quadro Quem errou (contagem por tipo
+  DHL/Diaristas/Full da aba Colaboradores), no quadro "Cobranças do dia por pessoa", no relatório em imagem e na coluna Cobrado(s)
+  do Excel. No modo Período, os quadros por responsável/ilha continuam como antes (só o Quem errou usa a cobrança).
 - **⬇ Relatório do dia (imagem)** (16/12/2026, só no modo Um dia, ao lado de Dia analisado): baixa um PNG com Sorting × Volumoso,
   Quem errou, Resultado de cada faltante e Erros de conteinerização por responsável, sempre com todos os faltantes do dia
   (ignora filtros). Desenhado no navegador, sem biblioteca e sem servidor.
