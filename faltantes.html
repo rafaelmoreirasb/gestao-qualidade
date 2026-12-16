@@ -619,7 +619,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const max = Math.max(1, ...lista.map((x) => x.n));
     const parte = (v, cor, nome) => v ? '<span class="fill" title="' + esc(nome + ': ' + fmt(v)) + '" style="display:inline-block;width:' + (100 * v / max) + '%;background:' + cor + '"></span>' : '';
     return '<p class="note"><span class="leg" style="background:' + COR_TIPO.Sorting + '"></span> Sorting · <span class="leg" style="background:' + COR_TIPO.Volumoso + '"></span> Volumoso' +
-      (lista.some((x) => x['']) ? ' · <span class="leg" style="background:' + COR_TIPO[''] + '"></span> sem tipo' : '') + '. Clique numa barra para filtrar a tabela. Sua classificação manual sempre vence a regra.</p>' +
+      (lista.some((x) => x['']) ? ' · <span class="leg" style="background:' + COR_TIPO[''] + '"></span> sem tipo' : '') + '</p>' +
       '<div class="bars">' + lista.map((x) => '<button type="button" class="row' + (filtro && norm(filtro) === norm(x.nome) ? ' sel' : filtro ? ' dim' : '') + '" data-r="' + esc(x.nome) + '">' +
         '<span class="t"><span class="leg" style="background:' + COR(x.nome) + '"></span> ' + esc(x.nome) +
         '<span class="sub">Sorting ' + fmt(x.Sorting) + ' · Volumoso ' + fmt(x.Volumoso) + (x[''] ? ' · sem tipo ' + fmt(x['']) : '') + '</span></span>' +
@@ -732,7 +732,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const porResp = new Map(); erros.forEach((p) => { const k = respDe(p) || 'Sem responsável cadastrado'; if (!porResp.has(k)) porResp.set(k, []); porResp.get(k).push(p); });
     const nResp = Object.keys(S.resp.mapa || {}).filter((k) => !ehFuncao(k) && S.resp.mapa[k]).length;
     return '<section class="card" id="errosResp"><div class="tools"><h2>Erros de conteinerização do dia por responsável' + (temTipo(S.pacotes) ? ' (volumoso)' : '') + '</h2>' + (NIVEL.responsaveis ? '<a href="#" id="irResp">' + (NIVEL.responsaveis === 'editar' ? 'Preencher' : 'Ver') + ' responsáveis por ilha ›</a>' : '') + '</div>' +
-      (erros.length ? '<div class="bars">' + [...porResp.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, ps]) => '<div class="row"><span class="t">' + esc(k) + '<span class="sub">' + esc(ps.map((p) => p.rota + ' · ' + p.id).join(' | ')) + '</span></span><span class="track"><span class="fill" style="display:block;width:' + (100 * ps.length / erros.length) + '%;background:var(--vermelho)"></span></span><span class="n">' + ps.length + '</span></div>').join('') + '</div>'
+      (erros.length ? '<div class="bars">' + [...porResp.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, ps]) => '<div class="row"><span class="t">' + esc(k) + '<span class="sub">' + esc([...new Set(ps.map((p) => p.rota))].join(' | ')) + '</span></span><span class="track"><span class="fill" style="display:block;width:' + (100 * ps.length / erros.length) + '%;background:var(--vermelho)"></span></span><span class="n">' + ps.length + '</span></div>').join('') + '</div>'
         : '<p class="note">Nenhum erro de conteinerização neste dia.</p>') + '</section>';
   }
 
@@ -1147,7 +1147,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const ja = doRota.filter((p) => (manualDe(p) || {}).classificacao).length;
     const vao = doRota.length - ja;
     return '<section class="card" id="rotaInteira"><h2>Classificar rota inteira</h2>' +
-      (filtro ? '<p class="note">Filtro: <b>' + esc(filtro) + '</b> — só os pacotes com esse filtro entram. <button type="button" class="chip" id="rtLimpar">Limpar filtro</button></p>' : '') +
+      (filtro ? '<p class="note"><button type="button" class="chip" id="rtLimpar">Limpar filtro</button></p>' : '') +
       (!cont.size ? '<p class="empty">Nenhum pacote com esse filtro.</p>' : '') +
       '<div class="controls">' +
         '<label>Rota<select id="rtRota"><option value="">— escolher —</option>' + rotas.map(([r, n]) => '<option value="' + esc(r) + '"' + (r === sel.rota ? ' selected' : '') + '>' + esc(r) + ' · ' + fmt(n) + ' faltante' + (n > 1 ? 's' : '') + '</option>').join('') + '</select></label>' +
