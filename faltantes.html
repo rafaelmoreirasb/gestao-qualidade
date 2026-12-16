@@ -843,10 +843,6 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
         '<span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="chip" id="copiarWhats">📋 Copiar para o WhatsApp</button>' +
         (ant ? '<button type="button" class="chip" id="copiarAnt">Copiar do dia anterior (' + esc(ant.dia.slice(0, 5)) + ')</button>' : '') + '</span></div>' +
       '<div class="controls"><label>Dia<input type="date" id="respDia" value="' + isoDe(S.respDia) + '"></label></div>' +
-      '<p class="note">Em cada linha, digite a <b>letra da ilha</b> (a letra da rota: A1, A2… = ilha <b>A</b>) e escolha o <b>responsável</b>. Salva sozinho. ' +
-        ((R.colaboradores || []).length ? 'Os nomes vêm da aba <b>Colaboradores</b>.' : 'Crie a aba <b>Colaboradores</b> (coluna "Nome") para aparecer a lista de nomes.') +
-        ' <b>' + preenchidas + '</b> ilha' + (preenchidas === 1 ? '' : 's') + ' preenchida' + (preenchidas === 1 ? '' : 's') + ' em ' + esc(S.respDia) + '.' +
-        (S.respSeg != null ? ' <span class="sub">(carregou em ' + S.respSeg.toFixed(1).replace('.', ',') + ' s)</span>' : '') + '</p>' +
       '<div class="linhas-resp">' + S.respLinhas.map((l, i) => '<div class="linha-resp" data-linha="' + i + '">' +
           '<label>Ilha<input type="text" class="ilha-letra" data-campo="ilha" maxlength="3" value="' + esc(l.ilha) + '" placeholder="A" autocomplete="off" aria-label="Letra da ilha da linha ' + (i + 1) + '"></label>' +
           '<label>Responsável' + campoNome(R, 'data-campo="nome" aria-label="Responsável da linha ' + (i + 1) + '"', l.nome) + '</label>' +
