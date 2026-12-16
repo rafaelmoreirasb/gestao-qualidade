@@ -42,7 +42,7 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 (muda na aba `Regras`).
 
 > **Atenção (07/12/2026):** a Torre de Aduana está desativada desde 06/11/2026 e o painel não lê mais essa aba. Por isso
-> **R01 e R03 não disparam** hoje. Para voltar a usá-las, elas precisam ser reescritas sem a Torre (decisão do Rafael).
+> **R01 não dispara** hoje (usa a Torre, desativada). **R03, R06 e R09 foram excluídas em 16/12/2026** (decisão do Rafael).
 > A **R04** foi reescrita sem a Torre em 10/12/2026.
 > O "Histórico" das regras é a aba **Conteinerização** da planilha Projeto_Faltante_Aduana.
 
@@ -50,13 +50,10 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 |---|---|---|---|---|
 | 1 | R01 | Bipado no Histórico e encontrado na Torre **A mais em outra rota**? | Erro de Conteinerização | Histórico, Torre Aduana, Aduana |
 | 2 | R02 | Bipado no Histórico e bipado no **Direcionamento Manual**? Vale com qualquer resultado na auditoria de carrinho (faltante, pendente ou correto) e mesmo se deu faltante na torre e na aduana. | o conteúdo da **coluna 3 (STATUS)** do Direcionamento Manual (ex.: SEM ROTAS) | Histórico, Direcionamento Manual |
-| 3 | R03 | Bipado no Histórico, faltante na Aduana e na Torre, e **logo depois Verificado no Inventário**? | Erro de Conteinerização | Histórico, Aduana, Torre Aduana, Inventário |
 | 4 | R04 | Bipado no Histórico, **bipado ou não na auditoria de carrinho**, **Faltante na Aduana** e depois **Problem Solving: Problema = Pacote avariado e Resolução = Não reparado**? (reescrita 10/12, sem a Torre) | Produto Avariado | Histórico, Auditoria de Carrinho, Aduana, Problem Solving |
 | 5 | R05 | Bipado no Histórico, depois **Pendente, Faltante ou não bipado na auditoria de carrinho**, **Faltante na Aduana na rota de origem** e **A mais na Aduana em outra rota**? (09/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana |
-| 6 | R06 | Bipado no Histórico, depois **Pendente, Faltante ou não bipado na auditoria de carrinho**, **Faltante na Aduana** e **logo em seguida Verificado no Inventário** (com ou sem Faltante na Torre)? (11/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana, Torre Aduana, Inventário |
 | 7 | R07 | Bipado no Histórico, **bipado ou não na auditoria de carrinho** (qualquer resultado), **Faltante na Aduana** e **logo depois bipado no Histórico**? (17/11) | Erro de Conteinerização | Histórico, Auditoria de Carrinho, Aduana |
 | 8 | R08 | Bipado no Histórico, **A mais na Auditoria de Carrinho** (achado no carrinho de outra vaga) e **Faltante na Aduana**? (17/11) | Erro de Conteinerização + Erro de Auditoria de Carrinho | Histórico, Auditoria de Carrinho, Aduana |
-| 9 | R09 | Bipado no sorting, **Faltante na Aduana** e o **último registro no Inventário** (depois do faltante, dentro das 48 h) é **Pendente**? (18/11) | Risco de Allowance | Histórico, Aduana, Inventário |
 | 10 | R10 | **Faltante na Aduana no dia** e o **próximo registro** da linha do tempo é **Para Despachar**? (15/12; não exige sorting) | Erro de Conteinerização | Aduana, Para Despachar |
 | 11 | R11 | **Faltante na Aduana no dia** e o **próximo registro** é a **Entrega** numa rota **diferente** (ID_rota × ID_rota_entrega)? (15/12) | Entregue Rota Diferente | Aduana, Faltante Aduana |
 
@@ -71,7 +68,7 @@ ordem ou desligar, ponha/edite a linha dela na aba.
 - *R01*: algum registro da Torre "A mais" com rota diferente da rota em que faltou.
 - *R02*: primeiro registro do pacote no Direcionamento Manual dentro da janela; o resultado é o `STATUS`.
   Linhas do Direcionamento **sem Carimbo de data/hora** não entram na linha do tempo, então a R02 não as vê.
-- *R03*: tem "Faltante" na Torre e o **primeiro** registro do Inventário depois disso tem `Situação` = Verificados.
+- ~~*R03*~~ (excluída em 16/12/2026): tem "Faltante" na Torre e o **primeiro** registro do Inventário depois disso tem `Situação` = Verificados.
 - *R04* (10/12): tem "Faltante" na Aduana e, **no horário do faltante ou depois** (dentro das 48 h), algum registro do
   Problem Solving com `Problema` contendo "avaria" e `Resolução` contendo "não reparado" (sem diferenciar maiúscula/acento).
   O carrinho não importa. Como vem na posição 4, ganha das regras R05–R09 quando as duas batem.
@@ -83,7 +80,7 @@ ordem ou desligar, ponha/edite a linha dela na aba.
 - *R05*: na Auditoria de Carrinho, nenhum registro na janela **ou** só "Pendente"/"Faltante" (se tiver "Correto" ou
   "A mais", não vale); e na aba Aduana algum registro "A mais" com `ID da rota` diferente da rota em que faltou.
   É o mesmo caso da R01 visto pela Aduana em vez da Torre; como a R01 vem antes, quando os dois batem aparece R01.
-- *R06*: carrinho como na R05 (nenhum registro ou só Pendente/Faltante); o **primeiro** registro do Inventário depois do
+- ~~*R06*~~ (excluída em 16/12/2026): carrinho como na R05 (nenhum registro ou só Pendente/Faltante); o **primeiro** registro do Inventário depois do
   Faltante na Aduana tem `Situação` = Verificados. A Torre não é exigida (só aparece no detalhe). Parecida com a R03
   (que exige Faltante na Torre e não olha o carrinho); como a R03 vem antes, quando as duas batem aparece R03.
 - *R07*: depois do registro "Faltante" na Aduana, o **próximo** registro da linha do tempo é um bipe no Histórico (qualquer
@@ -91,7 +88,7 @@ ordem ou desligar, ponha/edite a linha dela na aba.
   conferência). Se antes do bipe aparecer Inventário, Problem Solving, Direcionamento ou Auditoria de Carrinho, **não vale**.
   O carrinho pode ter qualquer resultado (ou nenhum) e só aparece no detalhe. Fica por último: as regras mais específicas
   (R01 a R06) decidem antes.
-- *R09*: olha **todos** os registros da aba Base Inventário do pacote depois do faltante na Aduana, dentro das 48 h, e
+- ~~*R09*~~ (excluída em 16/12/2026): olha **todos** os registros da aba Base Inventário do pacote depois do faltante na Aduana, dentro das 48 h, e
   pega o **último**. Se a Situação é Pendente, o pacote continuava sem ser achado → Risco de Allowance. Se depois apareceu
   Verificado, não entra. Carrinho com qualquer resultado. Fica por último (ordem 9): se o pacote também cai numa regra de
   erro (R01 a R08), vale o erro.
