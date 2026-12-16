@@ -108,3 +108,4 @@
 | 15/12/2026 | Faltante Aduana (menos texto na tela, parte 2) | Saem também o texto do rodapé (fonte dos dados / atualização / regras) e a nota "X ilhas com responsável… A ilha é a letra da rota". Só faltantes.html. |
 | 15/12/2026 | Faltante Aduana (menos texto na tela, parte 3) | Sai a nota de ajuda da tela Responsáveis por ilha ("Em cada linha, digite a letra da ilha… X ilhas preenchidas… carregou em X s"). Só faltantes.html. |
 | 15/12/2026 | Faltante Aduana (menos texto na tela, partes 1–3) aprovado | Testado no link de teste e levado para o main (link oficial). |
+| 16/12/2026 | Faltante Aduana (menos texto, parte 4) | Sai a frase "Clique numa barra para filtrar a tabela…" do Resultado de cada faltante e a frase "Filtro: X — só os pacotes…" de Classificar rota inteira (fica só o botão Limpar filtro). Em Erros de conteinerização do dia por responsável, embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1), sem o ID do pacote. Só faltantes.html. |
