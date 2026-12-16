@@ -211,6 +211,9 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   Pacote a pacote · Classificar rota inteira · Erros de conteinerização do dia por responsável · Regras em uso. Sem o texto de
   introdução, sem os cartões de números e sem o cartão Total de faltantes. Clicar numa barra do Resultado leva ao Pacote a pacote.
   (O modo Período continua como antes.)
+- **Sem textos de ajuda e sem botões extras** (15/12/2026, dia e período): sem "Marcar bipes como vistos" (os bipes viram
+  "vistos" sozinhos ao trocar de dia ou sair da aba), sem "Abrir a planilha", sem as notas do Quem errou, do filtro de tipo,
+  do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
