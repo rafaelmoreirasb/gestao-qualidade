@@ -214,6 +214,8 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
 - **Sem textos de ajuda e sem botões extras** (15/12/2026, dia e período): sem "Marcar bipes como vistos" (os bipes viram
   "vistos" sozinhos ao trocar de dia ou sair da aba), sem "Abrir a planilha", sem as notas do Quem errou, do filtro de tipo,
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
+- **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
+  cada rota uma vez; o número à direita é o total de pacotes.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
