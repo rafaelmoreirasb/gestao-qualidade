@@ -207,6 +207,10 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   faltante). O EXT (login) aparece como **nome do colaborador** (aba Colaboradores: Nome + User ext) na linha do tempo, rota,
   carrinho e Excel; sem cadastro, fica o EXT. A busca acha pelos dois. A tabela cabe na largura da tela (sem rolar para o lado)
   e as etiquetas (tipo, janela aberta, sem sorting) ficam embaixo do ID.
+- **Ordem da tela no modo Um dia** (15/12/2026): Sorting × Volumoso e Quem errou · filtro de tipo · Resultado de cada faltante ·
+  Pacote a pacote · Classificar rota inteira · Erros de conteinerização do dia por responsável · Regras em uso. Sem o texto de
+  introdução, sem os cartões de números e sem o cartão Total de faltantes. Clicar numa barra do Resultado leva ao Pacote a pacote.
+  (O modo Período continua como antes.)
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).

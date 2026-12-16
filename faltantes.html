@@ -193,6 +193,7 @@
   table.tr tr.off td { opacity: .55; } table.tr td.n { text-align: right; font-family: var(--f-mono); font-weight: 700; }
   /* Indicadores do topo (21/11): total, rosca Sorting × Volumoso e "quem errou" */
   .indic { display: grid; grid-template-columns: minmax(180px, 0.8fr) minmax(300px, 1.4fr) minmax(260px, 1.2fr); gap: 12px; }
+  .indic.sem-total { grid-template-columns: minmax(300px, 1.4fr) minmax(260px, 1.2fr); }
   .indic .card { gap: 10px; padding: 16px 18px; }
   .indic h3 { margin: 0; font-size: 13px; font-weight: 500; color: var(--cinza-texto); }
   .indic .grande { font-family: var(--f-mono); font-size: 44px; font-weight: 700; line-height: 1.1; }
@@ -593,15 +594,15 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       '<text x="70" y="70" text-anchor="middle" class="meio-n">' + fmt(total) + '</text><text x="70" y="88" text-anchor="middle" class="meio-t">faltantes</text></svg>';
   }
   /** itens = pacotes do dia ou linhas do período (cada um com .tipo = Sorting / Volumoso / vazio). */
-  function indicadores(itens, rotulo) {
+  function indicadores(itens, rotulo, semTotal) {
     const total = itens.length;
     const n = (t) => itens.filter((x) => (x.tipo || '') === t).length;
     const partes = [{ nome: 'Sorting', n: n('Sorting'), cor: COR_TIPO.Sorting }, { nome: 'Volumoso', n: n('Volumoso'), cor: COR_TIPO.Volumoso }];
     const semTipo = n(''); if (semTipo) partes.push({ nome: 'Sem tipo', n: semTipo, cor: COR_TIPO[''] });
     const pct = (k) => total ? Math.round(100 * k / total) + '%' : '—';
     const quem = ['DHL', 'Diaristas', 'Full'].map((t) => '<div class="lin"><span>' + t + '</span><span class="track"></span><span class="n">—</span></div>').join('');
-    return '<section class="indic" aria-label="Indicadores">' +
-      '<div class="card"><h3>Total de faltantes</h3><div class="grande">' + fmt(total) + '</div><div class="note">' + esc(rotulo) + '</div></div>' +
+    return '<section class="indic' + (semTotal ? ' sem-total' : '') + '" aria-label="Indicadores">' +
+      (semTotal ? '' : '<div class="card"><h3>Total de faltantes</h3><div class="grande">' + fmt(total) + '</div><div class="note">' + esc(rotulo) + '</div></div>') +
       '<div class="card"><h3>Sorting × Volumoso</h3><div class="rosca">' + rosca(partes, total) + '<div class="legenda">' +
         partes.map((x) => '<div class="it"><span class="q" style="background:' + x.cor + '"></span><span>' + esc(x.nome) + '</span><span><b>' + fmt(x.n) + '</b> · ' + pct(x.n) + '</span></div>').join('') +
       '</div></div></div>' +
@@ -971,36 +972,24 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     $('#lista-res').innerHTML = [...new Set([...SUGESTOES, ...Object.values(S.manual).map((v) => v.classificacao).filter(Boolean)])].map((s) => '<option value="' + esc(s) + '">').join('');
     m.innerHTML = (S.avisos.length ? '<p class="msg err">Atenção: ' + esc(S.avisos.join(' · ')) + '</p>' : '') +
       (nConf ? '<div class="msg err aviso-conflito"><b>' + fmt(nConf) + (nConf > 1 ? ' pacotes têm' : ' pacote tem') + ' conflito entre a sua classificação e uma regra.</b> Para cada um, escolha qual manter. <button type="button" id="btnConflitos">' + (S.soConflitos ? 'Mostrar todos' : 'Mostrar só os conflitos') + '</button></div>' : '') +
-      indicadores(S.pacotes, 'em ' + S.dia) +
+      indicadores(S.pacotes, 'em ' + S.dia, true) + // 15/12: dia sem o cartão "Total de faltantes" 
       chipsTipo(S.pacotes) +
       (S.foto ? '<div class="msg aviso-foto">📷 <b>Foto do dia</b> — este dia já saiu da planilha. O painel mostra a foto guardada em ' +
         esc(new Date(S.foto.geradoEm).toLocaleString('pt-BR').slice(0, 17)) + (S.foto.origem ? ' (' + esc(S.foto.origem) + ')' : '') + '. Filtros, classificação e regras funcionam normalmente.</div>' : '') +
-      '<p class="lead">Em <b>' + esc(S.dia) + '</b> a aduana teve <b>' + fmt(ps.length) + '</b> pacotes faltantes' + (S.tipo && S.tipo !== 'todos' && temTipo(S.pacotes) ? ' (' + esc(S.tipo) + ')' : '') + '. A linha do tempo de cada um começa no <b>sorting</b> (primeiro bipe do pacote no dia na aba Histórico) e vai até ' + CONFIG.JANELA_HORAS + ' h depois; passado esse prazo, não entra mais nada.' +
-      (nSem ? ' <b>' + fmt(nSem) + '</b> não tiveram bipe no Histórico no dia (a linha do tempo começa à 00:00).' : '') +
-      (nAbertas ? ' <b>' + fmt(nAbertas) + '</b> ainda estão dentro das ' + CONFIG.JANELA_HORAS + ' h e podem receber bipes novos.' : ' A janela de ' + CONFIG.JANELA_HORAS + ' h de todos já encerrou.') + '</p>' +
-      '<section class="tiles">' +
-        tile('Faltantes', ps.length, 'pacotes únicos na aduana') +
-        tile('Com sorting no dia', ps.length - nSem, 'ponto de partida no Histórico') +
-        tile('Sem sorting no dia', nSem, 'vale conferir', nSem ? 'bad' : '') +
-        tile('Regra em aberto', nAberto, 'sem classificação') +
-        tile('Classificados por você', nMan, 'classificação manual', 'man') +
-        tile('Para decidir', nConf, nConf ? 'sua classificação × regra' : 'nenhum conflito', nConf ? 'bad' : '') +
-        tile('Bipes novos', nNovos, S.vistosAntes ? 'desde a sua última visita · ' + fmt(pacNovos) + ' pacotes' : 'primeira visita neste navegador', nNovos ? 'new' : '') +
-      '</section>' +
       '<section class="card"><h2>Resultado de cada faltante</h2>' + barrasResultado(ps.map((p) => ({ res: resultado(p), tipo: p.tipo })), S.filtro) + '</section>' +
-      cartaoResponsaveis() +
-      cartaoRota(ps) +
       '<section class="card" id="tabela"><div class="tools"><h2>Pacote a pacote</h2><span class="exp"><input id="busca" type="search" placeholder="Buscar shipment, rota, rep, auditor, gaiola…" value="' + esc(S.busca) + '" aria-label="Buscar"><button type="button" id="btnExportar" title="Baixa em Excel os pacotes que a tabela está mostrando (com os filtros e a busca)">⬇ Exportar Excel</button></span></div>' +
         '<p class="note">Mostrando <b>' + esc(S.soConflitos ? 'só os conflitos' : (S.filtro || 'todos os resultados')) + '</b> · ' + fmt(visiveis.length) + ' pacotes' + (S.filtro ? ' · <button type="button" class="chip" id="limpar">Mostrar todos</button>' : '') +
         ' · Bipes em <span style="background:var(--new-bg);color:var(--new-fg);padding:0 4px;border-radius:3px">amarelo</span> são novos desde a sua última visita. Nas duas últimas colunas você classifica: salva sozinho ao sair do campo.</p>' +
         '<div class="scroll"><table class="pac"><colgroup><col class="c-id"><col class="c-rota"><col class="c-car"><col class="c-res"><col class="c-tl"><col class="c-ed"></colgroup><thead><tr><th>Shipment</th><th>Rota · aduana</th><th>Auditoria de carrinho</th><th>Resultado</th><th>Linha do tempo (sorting + ' + CONFIG.JANELA_HORAS + ' h)</th><th class="ed">Sua classificação</th></tr></thead><tbody>' +
         (visiveis.length ? visiveis.map(linhaPacote).join('') : '<tr><td colspan="6" class="empty">Nenhum pacote.</td></tr>') +
         '</tbody></table></div></section>' +
+      cartaoRota(ps) +       // 15/12: rota inteira e erros por responsável abaixo do Pacote a pacote
+      cartaoResponsaveis() +
       cartaoRegras();
 
     S.exportar = { ps: visiveis, nome: 'Faltantes_' + S.dia };
     ligarTipos(m);
-    m.querySelectorAll('.row[data-r]').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) { const alvo = $('#rotaInteira'); (alvo && alvo.offsetParent ? alvo : $('#tabela')).scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+    m.querySelectorAll('.row[data-r]').forEach((b) => b.onclick = () => { S.filtro = S.filtro && norm(S.filtro) === norm(b.dataset.r) ? null : b.dataset.r; render(); if (S.filtro) $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     const l = $('#limpar'); if (l) l.onclick = () => { S.filtro = null; S.soConflitos = false; render(); };
     const bc = $('#btnConflitos'); if (bc) bc.onclick = () => { S.soConflitos = !S.soConflitos; S.filtro = null; render(); $('#tabela').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     const bx = $('#busca'); let tm;
