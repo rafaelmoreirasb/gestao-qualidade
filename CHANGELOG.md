@@ -107,3 +107,4 @@
 | 15/12/2026 | Faltante Aduana (menos texto na tela) | Saem os botões "Marcar bipes como vistos" e "Abrir a planilha" e os textos de ajuda do Quem errou, do filtro de tipo, do Pacote a pacote e do Classificar rota inteira (dia e período). Com filtro, fica só o botão para limpar. Só faltantes.html. |
 | 15/12/2026 | Faltante Aduana (menos texto na tela, parte 2) | Saem também o texto do rodapé (fonte dos dados / atualização / regras) e a nota "X ilhas com responsável… A ilha é a letra da rota". Só faltantes.html. |
 | 15/12/2026 | Faltante Aduana (menos texto na tela, parte 3) | Sai a nota de ajuda da tela Responsáveis por ilha ("Em cada linha, digite a letra da ilha… X ilhas preenchidas… carregou em X s"). Só faltantes.html. |
+| 15/12/2026 | Faltante Aduana (menos texto na tela, partes 1–3) aprovado | Testado no link de teste e levado para o main (link oficial). |
