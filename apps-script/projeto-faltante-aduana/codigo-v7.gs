@@ -17,11 +17,12 @@
 //                                   sozinho em até 1 min. Precisa das propriedades do script APP_URL e
 //                                   FALTANTES_SEGREDO (mesmos valores do script da Base SSP53).
 //                                   Teste: rode testarAvisoApp.
+//    - atualizarColaboradores ..... a cada 1 hora: aba "Colaboradores" (arquivo colaboradores.gs, desde 21/12/2026)
 //  Para ligar tudo de uma vez, rode criarTodosGatilhos (uma vez).
 // =====================================================================
 
 
-// Rode UMA vez: apaga os gatilhos deste projeto e cria os 6 de novo
+// Rode UMA vez: apaga os gatilhos deste projeto e cria os 7 de novo
 function criarTodosGatilhos() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('atualizarAduana').timeBased().everyMinutes(5).create();
@@ -30,7 +31,8 @@ function criarTodosGatilhos() {
   ScriptApp.newTrigger('atualizarInventario').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('atualizarAuditoriaCarrinho').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('limpezaDiaria').timeBased().everyDays(1).atHour(4).create();
-  console.log('Gatilhos criados: Aduana a cada 5 min, Conteinerização, Solução de Problema, Inventário e Auditoria de Carrinho a cada 15 min, limpeza todo dia às 4h');
+  ScriptApp.newTrigger('atualizarColaboradores').timeBased().everyHours(1).create(); // colaboradores.gs
+  console.log('Gatilhos criados: Aduana a cada 5 min, Conteinerização, Solução de Problema, Inventário e Auditoria de Carrinho a cada 15 min, limpeza todo dia às 4h, Colaboradores a cada hora');
 }
 
 
