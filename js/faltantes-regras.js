@@ -151,6 +151,30 @@
       if (!rf || !re || rf === re) return false;
       return 'Faltante na rota ' + rf + '; entregue na rota ' + re + ' às ' + horaCurta(prox.quando);
     },
+    // R12 (21/12/2026) — Faltante na Aduana no dia; o PRÓXIMO registro é bipe no Inventário (Base Inventário ou Inventário-bipagem)
+    //       ou no Problem Solving; e DEPOIS disso aparece Para Despachar → Erro de Conteinerização.
+    'R12': (p) => {
+      const todos = p.eventosTodos || p.eventos;
+      const i = todos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante' && dataCurta(x.quando) === p.dia);
+      if (i < 0) return false;
+      const j = todos.findIndex((e, k) => k > i && e.fonte !== 'aduana' && e.fonte !== 'torre');
+      if (j < 0 || !['inventario', 'bipinv', 'ps'].includes(todos[j].fonte)) return false;
+      const d = todos.slice(j + 1).find((e) => e.fonte === 'despachar');
+      if (!d) return false;
+      const nome = { inventario: 'Inventário', bipinv: 'Inventário', ps: 'Problem Solving' }[todos[j].fonte];
+      return 'Faltante na Aduana às ' + horaCurta(todos[i].quando) + ' → ' + nome + ' às ' + horaCurta(todos[j].quando) + ' → Para Despachar às ' + horaCurta(d.quando);
+    },
+    // R13 (21/12/2026) — Faltante na Aduana no dia e o PRÓXIMO registro é a Entrega na MESMA rota do faltante → Erro de Aduana.
+    'R13': (p) => {
+      const todos = p.eventosTodos || p.eventos;
+      const i = todos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante' && dataCurta(x.quando) === p.dia);
+      if (i < 0) return false;
+      const prox = todos.slice(i + 1).find((e) => e.fonte !== 'aduana' && e.fonte !== 'torre');
+      if (!prox || prox.fonte !== 'entrega') return false;
+      const rf = String(todos[i].dados['Rota (ID)'] || '').trim(), re = String(prox.dados['Rota de entrega'] || '').trim();
+      if (!rf || !re || rf !== re) return false;
+      return 'Faltante e entrega na mesma rota ' + rf + ' (entregue às ' + horaCurta(prox.quando) + ')';
+    },
   };
 
   /* Regras iniciais, usadas enquanto a aba "Regras" não existe ou está vazia (mesmos campos da aba).
@@ -164,6 +188,8 @@
     { ordem: 8, codigo: 'R08', ligada: true, resultado: 'Erro de Conteinerização + Erro de Auditoria de Carrinho', pergunta: 'Bipado no Histórico, A mais na Auditoria de Carrinho (achado em outra vaga) e Faltante na Aduana?', observacao: 'R01 e R07 também mostram este resultado quando o carrinho deu A mais', abas: 'Histórico, Auditoria de Carrinho, Aduana' },
     { ordem: 10, codigo: 'R10', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) aparece Para Despachar?', observacao: '"Logo depois" = o próximo registro depois do faltante (outros registros da Aduana não contam)', abas: 'Aduana, Para Despachar' },
     { ordem: 11, codigo: 'R11', ligada: true, resultado: 'Entregue Rota Diferente', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) aparece a Entrega numa rota diferente da rota do faltante?', observacao: 'Compara ID_rota (Aduana) com ID_rota_entrega (aba Faltante Aduana)', abas: 'Aduana, Faltante Aduana' },
+    { ordem: 12, codigo: 'R12', ligada: true, resultado: 'Erro de Conteinerização', pergunta: 'Faltante na Aduana no dia, logo depois (próximo registro) bipado no Inventário ou no Problem Solving e, depois, Para Despachar?', observacao: 'Inventário = Base Inventário ou Inventário (bipagem)', abas: 'Aduana, Inventário, Problem Solving, Para Despachar' },
+    { ordem: 13, codigo: 'R13', ligada: true, resultado: 'Erro de Aduana', pergunta: 'Faltante na Aduana no dia e logo depois (próximo registro) a Entrega na mesma rota do faltante?', observacao: 'Compara ID_rota (Aduana) com ID_rota_entrega (aba Faltante Aduana)', abas: 'Aduana, Faltante Aduana' },
   ];
 
   /** Junta a aba Regras com a LOGICA: cada linha ganha temLogica.

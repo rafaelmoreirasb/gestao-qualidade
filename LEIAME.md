@@ -216,13 +216,19 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
   cada rota uma vez; o número à direita é o total de pacotes.
+- **Cobrança** (16/12/2026): R05, R07 e R10 cobram o **líder da ilha** do dia (aba Responsáveis por ilha, letra da rota); R08 cobra o
+  líder da ilha **e** quem registrou o pacote "A mais" na Auditoria de Carrinho. Vale para Volumoso e Sorting. Classificação
+  manual diferente da regra = ninguém cobrado. Aparece em "Cobrar:" na coluna Resultado, no quadro Quem errou (contagem por tipo
+  DHL/Diaristas/Full da aba Colaboradores), no quadro "Cobranças do dia por pessoa", no relatório em imagem e na coluna Cobrado(s)
+  do Excel. No modo Período, os quadros por responsável/ilha continuam como antes (só o Quem errou usa a cobrança).
 - **⬇ Relatório do dia (imagem)** (16/12/2026, só no modo Um dia, ao lado de Dia analisado): baixa um PNG com Sorting × Volumoso,
   Quem errou, Resultado de cada faltante e Erros de conteinerização por responsável, sempre com todos os faltantes do dia
   (ignora filtros). Desenhado no navegador, sem biblioteca e sem servidor.
 - **Rota** = Gaiola + "_" + Ciclo (ex.: J11_PM1); a **ilha** é a letra da gaiola.
 - **Volumoso × Sorting** pela coluna Tipo_pacote da Aduana; indicadores no topo (total, rosca Sorting × Volumoso, "Quem errou"
   reservado).
-- **Classificação**: regras R01, R02, R04, R05, R07, R08, R10 e R11 (R03, R06 e R09 excluídas em 16/12/2026) (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
+- **Classificação**: regras R01, R02, R04, R05, R07, R08, R10, R11, R12 e R13 (R03, R06 e R09 excluídas em 16/12/2026; R12 e R13
+  só valem para pacotes sem classificação manual) (`js/faltantes-regras.js` + aba Regras; detalhes em `docs/faltante-aduana/REGRAS.md`) ou à
   mão (a manual vence; em conflito o painel pergunta qual manter). Embaixo do resultado aparece só "Regra R0X".
   R01 usa a Torre de Aduana, desativada desde 06/11/2026: hoje não dispara. A R04 (Produto Avariado: faltante na
   Aduana e depois Problem Solving "Pacote avariado / Não reparado") não usa mais a Torre desde 10/12/2026.
