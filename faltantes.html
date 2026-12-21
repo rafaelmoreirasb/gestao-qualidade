@@ -545,9 +545,12 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
   /* ---------- conflito: sua classificação × regra ---------- */
   // "Regra conferida" = resultado de regra que você já viu e decidiu NÃO usar (coluna da aba Classificação manual).
   const conferidaDe = (p) => (manualDe(p) || {}).regraConferida || '';
+  // R12 e R13 (21/12/2026) só valem para pacotes SEM classificação manual: com classificação, nunca dão conflito.
+  const SO_SEM_MANUAL = { R12: true, R13: true };
   function conflito(p) {
     const man = manualDe(p);
     if (!man || !man.classificacao) return false;
+    if (SO_SEM_MANUAL[p.regra.codigo]) return false;
     const r = p.regra.resultado || '';
     if (!r || /em aberto/i.test(r)) return false;
     return norm(r) !== norm(man.classificacao) && norm(r) !== norm(conferidaDe(p));
@@ -1074,7 +1077,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
     const concorda = temMan && p.regra.codigo && norm(p.regra.resultado) === norm(man.classificacao); // manual e regra dizem o mesmo
     const res = '<td class="res">' + esc(resultado(p)) + (temMan ? '<span class="pill man">manual</span>' : '') + (concorda ? '<span class="pill ok">regra ✓</span>' : '') + (conf ? '<span class="pill sem">conflito</span>' : '') + caixa +
       (concorda ? '<span class="sub">Regra ' + esc(p.regra.codigo) + ' concorda</span>' : '') +
-      (temMan && !conf && norm(p.regra.resultado) !== norm(man.classificacao) && !/em aberto/i.test(p.regra.resultado) ? '<span class="sub">Regra: ' + esc(p.regra.resultado) + ' (você decidiu manter a sua)</span>' : '') +
+      (temMan && !conf && !SO_SEM_MANUAL[p.regra.codigo] && norm(p.regra.resultado) !== norm(man.classificacao) && !/em aberto/i.test(p.regra.resultado) ? '<span class="sub">Regra: ' + esc(p.regra.resultado) + ' (você decidiu manter a sua)</span>' : '') +
       // embaixo do resultado: só o número da regra (25/11); a pergunta completa fica em "Regras em uso"
       (!temMan && p.regra.codigo ? '<span class="sub">Regra ' + esc(p.regra.codigo) + '</span>' : '') +
       (cobrados(p).length ? '<span class="sub cobra"><b>Cobrar:</b> ' + esc(cobrados(p).map(textoCobrado).join(' · ')) + '</span>' : '') +

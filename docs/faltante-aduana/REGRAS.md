@@ -56,6 +56,8 @@ e olham só a janela de 48 h. "Faltante na aduana" é verdade para todo pacote d
 | 8 | R08 | Bipado no Histórico, **A mais na Auditoria de Carrinho** (achado no carrinho de outra vaga) e **Faltante na Aduana**? (17/11) | Erro de Conteinerização + Erro de Auditoria de Carrinho | Histórico, Auditoria de Carrinho, Aduana |
 | 10 | R10 | **Faltante na Aduana no dia** e o **próximo registro** da linha do tempo é **Para Despachar**? (15/12; não exige sorting) | Erro de Conteinerização | Aduana, Para Despachar |
 | 11 | R11 | **Faltante na Aduana no dia** e o **próximo registro** é a **Entrega** numa rota **diferente** (ID_rota × ID_rota_entrega)? (15/12) | Entregue Rota Diferente | Aduana, Faltante Aduana |
+| 12 | R12 | **Faltante na Aduana no dia** → **próximo registro** no **Inventário** (Base Inventário ou Inventário-bipagem) ou no **Problem Solving** → depois **Para Despachar**? (21/12; só sem classificação manual) | Erro de Conteinerização | Aduana, Inventário, Problem Solving, Para Despachar |
+| 13 | R13 | **Faltante na Aduana no dia** → **próximo registro** é a **Entrega** na **mesma rota** (ID_rota = ID_rota_entrega)? (21/12; só sem classificação manual) | Erro de Aduana | Aduana, Faltante Aduana |
 
 **Complemento de auditoria (17/11):** quando o pacote cai na **R01, R03 ou R07** e a Auditoria de Carrinho deu **A mais** (achado no carrinho de outra vaga), o resultado passa a ser **Erro de Conteinerização + Erro de Auditoria de Carrinho** (o código da regra continua R01/R03/R07). A R08 pega o mesmo caso quando nenhuma regra antes se aplicou.
 
@@ -156,6 +158,8 @@ O Rafael decidiu em 07/11 trocar por regras novas; ficam aqui só como referênc
 |---|---|
 | R05, R07, R10 | Líder da ilha do dia (aba Responsáveis por ilha; ilha = letra da rota) |
 | R08 | Líder da ilha + quem registrou o pacote "A mais" na Auditoria de Carrinho |
-| R01, R02, R04, R11 | ninguém |
+| R01, R02, R04, R11, R12, R13 | ninguém |
 
 Vale para Volumoso e Sorting. Se a classificação manual for diferente do resultado da regra, ninguém é cobrado no pacote.
+
+> **R12 e R13** só valem para pacotes **sem classificação manual**: se você já classificou o pacote, ele fica como está e não dá conflito (21/12/2026).
