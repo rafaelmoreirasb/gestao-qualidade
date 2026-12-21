@@ -1,5 +1,5 @@
 // =====================================================================
-//  COLABORADORES — copia a base de usuários para a aba "Colaboradores" da Base SSP53
+//  COLABORADORES — copia a base de usuários para a aba "Colaboradores" da Projeto_Faltante_Aduana e da Base SSP53
 //  Arquivo do projeto Labor_Sorting (Base SSP53 › Extensões › Apps Script), ao lado do
 //  Código.gs e do importar-relatorios.gs. Roda sozinho a cada 1 hora (gatilho atualizarColaboradores).
 //
@@ -13,13 +13,19 @@
 //  não quebra nada. Se uma aba não for encontrada, NADA é gravado (a aba Colaboradores fica como estava)
 //  e você recebe um e-mail.
 //
-//  Destino: aba "Colaboradores" da Base SSP53, com as colunas Nome | CPF | User ext | Tipo.
-//  O painel Faltante Aduana usa a coluna Nome (lista de nomes em "Responsáveis por ilha").
+//  Destinos (desde 21/12/2026): aba "Colaboradores" da Projeto_Faltante_Aduana E da Base SSP53,
+//  as duas com as colunas Nome | CPF | User ext | Tipo e o mesmo conteúdo.
+//    - Projeto_Faltante_Aduana: de onde a aba Colaboradores do app lê a base (api/colaboradores.js).
+//    - Base SSP53: o painel Faltante Aduana usa a coluna Nome (lista de nomes em "Responsáveis por ilha").
+//  Se a gravação falhar numa delas, a outra é gravada assim mesmo e você recebe um e-mail.
 // =====================================================================
 
 const COL_CONFIG = {
   ORIGEM_ID: '1hKt0GF23F9yFu8rv179RV0l2XJtrd1B0_fOyi7YFWeY',  // Base de usuários - SSP53 OFICIAL
-  DESTINO_ID: '1m2rcujuC2w5qIsrm81nBdTgJxZv3HuukhMTtQBmIH8E', // Base SSP53
+  DESTINOS: [
+    { id: '1EBVBzbLFPNnAQoyxMQyCxRBpPWbsKIU-QF9Y5bvFlZc', nome: 'Projeto_Faltante_Aduana' }, // app (aba Colaboradores)
+    { id: '1m2rcujuC2w5qIsrm81nBdTgJxZv3HuukhMTtQBmIH8E', nome: 'Base SSP53' },              // Faltante Aduana (Responsáveis)
+  ],
   ABA_DESTINO: 'Colaboradores',
   CABECALHO: ['Nome', 'CPF', 'User ext', 'Tipo'],
   ABAS: [
@@ -46,8 +52,16 @@ function atualizarColaboradores() {
       lidas.forEach((l) => linhas.push(l));
     }
     if (!linhas.length) throw new Error('Nenhum colaborador encontrado nas 3 abas. Nada foi gravado.');
-    colGravar(linhas);
-    console.log('Colaboradores: ' + linhas.length + ' gravados (' + resumo.join(', ') + ')');
+    const falhas = [];
+    for (const destino of COL_CONFIG.DESTINOS) {
+      try {
+        colGravar(linhas, destino.id);
+        console.log('Colaboradores: ' + linhas.length + ' gravados na ' + destino.nome + ' (' + resumo.join(', ') + ')');
+      } catch (e) {
+        falhas.push(destino.nome + ': ' + e.message);
+      }
+    }
+    if (falhas.length) throw new Error('Não consegui gravar em: ' + falhas.join(' | ') + ' (as outras planilhas foram gravadas).');
   } catch (e) {
     console.error('Colaboradores: ' + e.message);
     try {
@@ -79,9 +93,9 @@ function colLerAba(aba, tipo) {
   return saida;
 }
 
-/** Grava na aba Colaboradores da Base SSP53 (como texto). Escreve por cima e só depois apaga o que sobrou. */
-function colGravar(linhas) {
-  const ss = SpreadsheetApp.openById(COL_CONFIG.DESTINO_ID);
+/** Grava na aba Colaboradores da planilha indicada (como texto). Escreve por cima e só depois apaga o que sobrou. */
+function colGravar(linhas, planilhaId) {
+  const ss = SpreadsheetApp.openById(planilhaId);
   let aba = ss.getSheetByName(COL_CONFIG.ABA_DESTINO) || ss.insertSheet(COL_CONFIG.ABA_DESTINO);
   const dados = [COL_CONFIG.CABECALHO].concat(linhas);
   const nCol = COL_CONFIG.CABECALHO.length;
