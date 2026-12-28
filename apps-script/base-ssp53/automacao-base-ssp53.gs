@@ -50,8 +50,8 @@ function criarTodosGatilhos() {
     .forEach(f => ScriptApp.newTrigger(f).timeBased().everyHours(1).create());
   ScriptApp.newTrigger('arquivarHistoricoAntigo').timeBased().everyDays(1).atHour(4).create(); // importar-relatorios.gs
   ScriptApp.newTrigger('arquivarRelatoriosAntigos').timeBased().everyDays(1).atHour(3).create(); // importar-relatorios.gs
-  ScriptApp.newTrigger('atualizarColaboradores').timeBased().everyHours(1).create();   // colaboradores.gs
-  console.log('Gatilhos criados: Histórico, Direcionamento, Base Inventário a cada 15 min, Relatórios a cada 5 min, Torre, One Bipe, Base Inventário e Colaboradores a cada hora, arquivamento às 3h e Histórico às 4h');
+  // Colaboradores: desde 21/12/2026 o gatilho fica no Apps Script da Projeto_Faltante_Aduana (colaboradores.gs de lá)
+  console.log('Gatilhos criados: Histórico, Direcionamento, Base Inventário a cada 15 min, Relatórios a cada 5 min, Torre, One Bipe e Base Inventário a cada hora, arquivamento às 3h e Histórico às 4h');
 }
 
 // ---------- Espelho (a aba de destino fica igual à de origem) ----------

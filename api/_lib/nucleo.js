@@ -87,6 +87,14 @@ const FONTES = {
     colunas: ['Shipment ID', 'Data', 'Rota de entrega', 'Data de entrega'],
     origem: { 'Shipment ID': 'Shipment_ID', 'Rota de entrega': 'ID_rota_entrega', 'Data de entrega': 'Data_entrega' },
     texto: (g) => juntar('Entregue', g('Rota de entrega') && 'rota de entrega ' + g('Rota de entrega')) },
+  // 28/12/2026: Etiquetadora (início do processo: a linha do tempo começa nela) e Goleiro 2D. Só linha do tempo; regras não usam.
+  etiqueta: { planilha: 'dados', aba: 'Etiquetadora', id: 'ID', data: 'Data', hora: 'Hora',
+    colunas: ['ID', 'Data', 'Hora', 'Rep', 'Resultado'],
+    texto: (g) => juntar(g('Resultado'), g('Rep')) },
+  goleiro: { planilha: 'dados', aba: 'Goleiro 2D', id: 'ID (Shipment)', data: 'Data', hora: 'Hora',
+    colunas: ['ID (Shipment)', 'Data', 'Hora', 'Direcionamento', 'Origem', 'Ciclo planejado', 'Motivo', 'Bipado por', 'Identificação do buffer'],
+    texto: (g) => juntar(g('Direcionamento'), g('Motivo').toLowerCase() !== g('Direcionamento').toLowerCase() && g('Motivo'), g('Origem') && g('Origem') !== '—' && 'origem ' + g('Origem'),
+      g('Ciclo planejado') && g('Ciclo planejado') !== '—' && 'ciclo ' + g('Ciclo planejado'), g('Bipado por'), g('Identificação do buffer') && 'buffer ' + g('Identificação do buffer')) },
   inventario: { planilha: 'base', aba: 'Base Inventário', id: 'Pacote', data: 'Data', hora: 'Hora',
     colunas: ['Pacote', 'Situação', 'Área', 'Operador', 'Comentário', 'Data', 'Hora'],
     texto: (g) => juntar(g('Situação'), g('Área'), g('Operador'), g('Comentário')) },
@@ -101,7 +109,7 @@ const CAB_RESP = ['Data', 'Ilha', 'Responsável', 'Quem preencheu', 'Atualizado 
 
 /* ---------- ajudantes ---------- */
 const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-function juntar(...p) { return p.filter((x) => x && String(x).trim() && String(x).trim() !== '-').join(' · '); }
+function juntar(...p) { return p.filter((x) => x && String(x).trim() && !['-', '—'].includes(String(x).trim())).join(' · '); }
 const pad = (n) => String(n).padStart(2, '0');
 const dmy = (d) => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
 const somaDias = (d, n) => { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; };
@@ -234,7 +242,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
     if (D.getTime() < INICIO) throw new Error('A base começa em ' + CFG.INICIO + '.');
-    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n3'; // n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke · n3: texto novo da Aduana + Entrega. Mudar a janela (ou o formato) muda a chave e recalcula tudo
+    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n4'; // n4 (28/12): + Etiquetadora (início) e Goleiro 2D · n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke · n3: texto novo da Aduana + Entrega. Mudar a janela (ou o formato) muda a chave e recalcula tudo
     // dia que já saiu da aba Aduana: abre pela FOTO
     if (fotos && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
     if (!forcar) { const c = await cache.ler(chave); if (c) return c; }
@@ -300,7 +308,9 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
       const vistos = {};
       const todos = eventos.get(id).sort((a, b) => a.t - b.t).filter((e) => (vistos[e.chave] ? false : (vistos[e.chave] = true)));
       const sort = todos.find((e) => e.fonte === 'historico' && dmy(new Date(e.t)) === dia);
-      const inicio = sort ? sort.t : D.getTime();
+      // 28/12: a linha do tempo começa na Etiquetadora (1º bipe dela no dia, antes do sorting); sem etiquetadora, no sorting
+      const etiq = todos.find((e) => e.fonte === 'etiqueta' && dmy(new Date(e.t)) === dia && (!sort || e.t <= sort.t));
+      const inicio = etiq ? etiq.t : (sort ? sort.t : D.getTime());
       const fim = inicio + CFG.JANELA_HORAS * 3600 * 1000;
       const naJanela = todos.filter((e) => e.fonte !== 'entrega' && e.t >= inicio && e.t <= fim);
       const entregue = todos.filter((e) => e.fonte === 'entrega').pop(); // entrega: sempre a última linha (15/12)
@@ -315,7 +325,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
         gaiolasSalvas[k] = { b: [...g.bipados], s: [...g.sem], v: [...g.vol] }; // guardada para quando a planilha apagar o carrinho
       }
       pacotes.push({ carrinho,
-        id, dia, aduana: x.aduana, vezesFaltante: x.vezes, temSorting: !!sort, ancora: sort ? sort.chave : null,
+        id, dia, aduana: x.aduana, vezesFaltante: x.vezes, temSorting: !!sort, ancora: sort ? sort.chave : null, marco: etiq ? etiq.chave : null,
         inicio, fim, janelaFechada: Date.now() > fim, eventos: naJanela,
         rota: x.aduana['ID da rota'] || '', horaAduana: x.aduana['Hora'] || '', rep: x.aduana['Rep auditoria'] || '',
       });
