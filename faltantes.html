@@ -133,7 +133,7 @@
   .aviso-foto { background: var(--amarelo-claro); border: 1px solid var(--amarelo); color: var(--preto); }
   .src.historico { color: var(--preto); } .src.aduana { color: var(--vermelho); } .src.carrinho { color: var(--ambar); }
   .src.ps { color: #5A3E8C; } .src.inventario { color: var(--verde); } .src.direcionamento { color: var(--cinza-apagado); }
-  .src.bipinv { color: #2E7D5B; } .src.despachar { color: #1F5FA8; } .src.pokayoke { color: #C0392B; } .src.entrega { color: #007A33; }
+  .src.bipinv { color: #2E7D5B; } .src.despachar { color: #1F5FA8; } .src.pokayoke { color: #C0392B; } .src.entrega { color: #007A33; } .src.etiqueta { color: #6B3FA0; } .src.goleiro { color: #B8860B; }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-left: 4px; vertical-align: 1px; border: 1px solid currentColor; }
   .pill.man { color: var(--preto); background: var(--amarelo); border-color: var(--amarelo); }
   .pill.novo { color: var(--preto); background: var(--amarelo-claro); border-color: var(--amarelo); }
@@ -270,7 +270,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
 <script>
 (() => {
   const CONFIG = { ATUALIZAR_MIN: 5, VERSAO_SEG: 60, JANELA_HORAS: 48 };
-  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', direcionamento: 'Direcionamento', bipinv: 'Inventário (bipagem)', despachar: 'Para Despachar', pokayoke: 'Poka Yoke', entrega: 'Entrega' };
+  const NOMES = { historico: 'Histórico', carrinho: 'Aud. carrinho', aduana: 'Aduana', ps: 'Problem Solving', inventario: 'Inventário', direcionamento: 'Direcionamento', bipinv: 'Inventário (bipagem)', despachar: 'Para Despachar', pokayoke: 'Poka Yoke', entrega: 'Entrega', etiqueta: 'Etiquetadora', goleiro: 'Goleiro 2D' };
   const SUGESTOES = ['Erro de conteinerização', 'Erro de conteinerização + erro na auditoria', 'Erro na puxada', 'Erro de puxada, etiqueta blanca',
     'Erro de aduana', 'Pacote Avariado', 'Pacote perdido', 'Pacote Perdido Risco de Allowance', 'Pacote no inventário - deslocado - ok'];
 
@@ -365,6 +365,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       p.inicio = new Date(p.inicio); p.fim = new Date(p.fim);
       p.eventos.forEach((e) => { e.quando = new Date(e.t); if (!e.chave) e.chave = e.fonte + '|' + e.t + '|' + e.texto; });
       p.ancora = p.eventos.find((e) => e.chave === p.ancora) || null;
+      p.marcoEv = p.marco ? (p.eventos.find((e) => e.chave === p.marco) || null) : null; // 28/12: início na Etiquetadora
       try { p.regra = window.REGRAS.classificar(p, regras); } catch (e) { p.regra = { resultado: 'Regra em aberto', codigo: '', regra: '', detalhe: 'Erro nas regras: ' + e.message }; }
       p.corte = corteDaRegra(p, regras);
       return p;
@@ -1084,7 +1085,7 @@ body.so-ver .conflito button, body.so-ver #rotaInteira, body.so-ver #maisIlha, b
       (!temMan && !p.regra.codigo && p.regra.detalhe ? '<span class="sub">' + esc(p.regra.detalhe) + '</span>' : '') +
       (temMan && man.quem ? '<span class="sub">por ' + esc(man.quem) + '</span>' : '') + '</td>';
     const corte = p.corte == null ? -1 : p.corte;
-    const tl = p.eventos.length ? '<ol>' + p.eventos.map((e, i) => '<li class="' + (ehNovo(p, e) ? 'novo ' : '') + (e === p.ancora ? 'ancora ' : '') + (corte >= 0 && i > corte ? 'depois' : '') + '"' + (corte >= 0 && i === corte + 1 ? ' title="A regra ' + esc(p.regra.codigo) + ' já tinha decidido antes deste bipe"' : '') + '><span class="q">' + curto(e.quando) + '</span><span class="src ' + e.fonte + '">' + esc(NOMES[e.fonte] || e.fonte) + '</span><span>' + (e === p.ancora ? '<span class="pill ini">início</span> ' : '') + esc(comNomes(e.texto)) + '</span></li>').join('') + '</ol>' : '<span class="sub">Nenhum registro na janela.</span>';
+    const tl = p.eventos.length ? '<ol>' + p.eventos.map((e, i) => '<li class="' + (ehNovo(p, e) ? 'novo ' : '') + (e === p.ancora ? 'ancora ' : '') + (corte >= 0 && i > corte ? 'depois' : '') + '"' + (corte >= 0 && i === corte + 1 ? ' title="A regra ' + esc(p.regra.codigo) + ' já tinha decidido antes deste bipe"' : '') + '><span class="q">' + curto(e.quando) + '</span><span class="src ' + e.fonte + '">' + esc(NOMES[e.fonte] || e.fonte) + '</span><span>' + (e === (p.marcoEv || p.ancora) ? '<span class="pill ini">início</span> ' : '') + esc(comNomes(e.texto)) + '</span></li>').join('') + '</ol>' : '<span class="sub">Nenhum registro na janela.</span>';
     const k = chaveP(p);
     const ed = '<td class="ed"><input type="text" id="c-' + k + '" data-id="' + k + '" data-campo="classificacao" list="lista-res" placeholder="Escolha ou escreva" value="' + esc(man.classificacao || '') + '" aria-label="Classificação de ' + p.id + '"><span class="st" id="st-classificacao-' + k + '"></span>' +
       '<textarea id="r-' + k + '" data-id="' + k + '" data-campo="raciocinio" placeholder="O que você viu para chegar nessa classificação" aria-label="Raciocínio de ' + p.id + '">' + esc(man.raciocinio || '') + '</textarea><span class="st" id="st-raciocinio-' + k + '"></span></td>';

@@ -206,7 +206,9 @@
   }
 
   /** Abas que só aparecem na linha do tempo (Inventário-bipagem, Para Despachar, Poka Yoke, Entrega) e não mudam nenhuma regra (a R10 olha o Para Despachar). */
-  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true, entrega: true };
+  const FORA_DAS_REGRAS = { bipinv: true, despachar: true, pokayoke: true, entrega: true, etiqueta: true, goleiro: true };
+  /** Abas que nenhuma regra enxerga, nem a R10–R13 (28/12): Etiquetadora e Goleiro 2D. */
+  const NUNCA_NAS_REGRAS = { etiqueta: true, goleiro: true };
 
   window.REGRAS = {
     versao: Object.keys(LOGICA).length ? Object.keys(LOGICA).length + ' com lógica no código' : 'aguardando regras novas',
@@ -216,7 +218,7 @@
     classificar(p, regras) {
       // As abas novas da linha do tempo (15/12) não entram nas regras: as regras veem o pacote como antes.
       // A R10 (Para Despachar) olha a linha do tempo inteira em p.eventosTodos.
-      if (p.eventos.some((e) => FORA_DAS_REGRAS[e.fonte])) p = Object.assign({}, p, { eventosTodos: p.eventos, eventos: p.eventos.filter((e) => !FORA_DAS_REGRAS[e.fonte]) });
+      if (p.eventos.some((e) => FORA_DAS_REGRAS[e.fonte])) p = Object.assign({}, p, { eventosTodos: p.eventos.filter((e) => !NUNCA_NAS_REGRAS[e.fonte]), eventos: p.eventos.filter((e) => !FORA_DAS_REGRAS[e.fonte]) });
       for (const r of regras) {
         if (!r.ligada || !r.temLogica) continue;
         try {

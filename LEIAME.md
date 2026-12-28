@@ -216,6 +216,10 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
   cada rota uma vez; o número à direita é o total de pacotes.
+- **Etiquetadora e Goleiro 2D** (28/12/2026): a linha do tempo começa no 1º bipe da **Etiquetadora** do dia (se vier antes do sorting;
+  sem etiquetadora, começa no sorting) e as 48 h contam a partir dele — com isso o **Poka Yoke**, que fica entre a etiquetadora e o
+  sorting, também aparece. O **Goleiro 2D** entra como bipe (direcionamento · motivo · ciclo · quem bipou · buffer). Nenhuma regra
+  olha essas duas abas (nem a R10–R13). Dados de etiquetadora só a partir de 21/12/2026.
 - **Cobrança** (16/12/2026): R05, R07 e R10 cobram o **líder da ilha** do dia (aba Responsáveis por ilha, letra da rota); R08 cobra o
   líder da ilha **e** quem registrou o pacote "A mais" na Auditoria de Carrinho. Vale para Volumoso e Sorting. Classificação
   manual diferente da regra = ninguém cobrado. Aparece em "Cobrar:" na coluna Resultado, no quadro Quem errou (contagem por tipo
