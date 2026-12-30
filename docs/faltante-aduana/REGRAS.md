@@ -163,3 +163,9 @@ O Rafael decidiu em 07/11 trocar por regras novas; ficam aqui só como referênc
 Vale para Volumoso e Sorting. Se a classificação manual for diferente do resultado da regra, ninguém é cobrado no pacote.
 
 > **R12 e R13** só valem para pacotes **sem classificação manual**: se você já classificou o pacote, ele fica como está e não dá conflito (21/12/2026).
+
+## Correção de 30/12/2026 (R05, R07, R08)
+
+- **Auditoria de carrinho**: R05, R07 e R08 só consideram auditorias feitas **antes** do faltante na Aduana (a do dia seguinte, numa gaiola nova, não conta mais).
+- **R07**: o "próximo registro" depois do faltante agora conta o **Para Despachar** e o **Problem Solving** (antes eles eram pulados). O bipe de **Inventário** continua não contando (só achou o pacote). Se o próximo for o Para Despachar, vale a R10 (ou a R12).
+- Análise de dezembro (01 a 30/12, 1.578 faltantes): 54 pacotes mudam de regra; 52 já eram Erro de Conteinerização e só trocam o código da regra; 2 saem de Regra em aberto para R05.
