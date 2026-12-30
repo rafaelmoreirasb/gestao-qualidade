@@ -216,6 +216,9 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   do Pacote a pacote, do Classificar rota inteira e dos Erros por responsável, sem o texto do rodapé e sem a nota de ajuda da tela Responsáveis por ilha. Com filtro ligado aparece só o botão "Mostrar todos" / "Limpar filtro".
 - **Erros de conteinerização do dia por responsável** (16/12/2026): embaixo do nome aparecem só as rotas com erro (ex.: J11_PM1),
   cada rota uma vez; o número à direita é o total de pacotes.
+- **Leitura da planilha** (30/12/2026): dentro de uma mesma chamada, cada aba é lida uma vez só; quando monta vários dias
+  (pré-carga ou aviso da planilha), lê de uma vez todos os dias necessários e filtra em memória (cerca de metade das leituras).
+  Se o Google recusar por limite (60 leituras/min), espera e tenta de novo até 3 vezes antes de mostrar o aviso.
 - **Etiquetadora e Goleiro 2D** (28/12/2026): a linha do tempo começa no 1º bipe da **Etiquetadora** do dia (se vier antes do sorting;
   sem etiquetadora, começa no sorting) e as 48 h contam a partir dele — com isso o **Poka Yoke**, que fica entre a etiquetadora e o
   sorting, também aparece. O **Goleiro 2D** entra como bipe (direcionamento · motivo · ciclo · quem bipou · buffer). Nenhuma regra

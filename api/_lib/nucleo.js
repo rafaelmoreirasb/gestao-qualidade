@@ -169,7 +169,35 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     return v.map((r) => Array.from({ length: nCols }, (_, j) => cel(r[j])));
   }
 
-  const lerAba = (fonte, dias) => lerAbaEm(FONTES[fonte].planilha === 'dados' ? DADOS : P, FONTES[fonte], dias);
+  /* 30/12/2026: dentro de uma mesma chamada, cada aba é lida UMA vez só (limite do Google: 60 leituras por minuto).
+     Quando a chamada vai montar vários dias (pré-carga, aviso da planilha), lerAba já lê de uma vez todos os dias que
+     esses dias precisam (memo.alvo) e depois só filtra em memória. */
+  const lidas = new Map(); // fonte -> { todos: bool, chaves: Set de dd/mm/aaaa, p: Promise<{linhas, aviso}> }
+  const lerAba = async (fonte, dias) => {
+    const f = FONTES[fonte], filtra = !!(dias && f.data);
+    const pedidos = filtra ? dias.map(dmy) : null;
+    const ja = lidas.get(fonte);
+    const cobre = ja && (ja.todos || (pedidos && pedidos.every((d) => ja.chaves.has(d))));
+    let r;
+    if (cobre) r = await ja.p;
+    else {
+      const ler = filtra ? [...new Set([...pedidos, ...(memo.alvo || [])])] : null;
+      const ent = { todos: !filtra, chaves: new Set(ler || []), p: lerAbaEm(f.planilha === 'dados' ? DADOS : P, f, ler ? ler.map((x) => lerDataHora(x)) : null) };
+      lidas.set(fonte, ent);
+      ent.p.catch(() => lidas.delete(fonte));
+      r = await ent.p;
+    }
+    if (!filtra || (r.linhas.length && !(f.data in r.linhas[0]))) return r;
+    const quer = new Set(pedidos);
+    return { linhas: r.linhas.filter((o) => quer.has(diaDe(o[f.data]))), aviso: r.aviso };
+  };
+  const chaveDia = (dia) => 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n4'; // n4 (28/12): + Etiquetadora e Goleiro 2D. Mudar o formato = mudar a chave
+  /** Avisa o lerAba de que esta chamada vai montar estes dias (cada um precisa de D até D+2). */
+  const vaiMontar = (listaDias) => {
+    const s = new Set(memo.alvo || []);
+    listaDias.forEach((d) => { const D = lerDataHora(d); if (D) for (let i = 0; i < CFG.DIAS_LEITURA; i++) s.add(dmy(somaDias(D, i))); });
+    memo.alvo = [...s];
+  };
   /** Lê uma aba devolvendo só as colunas pedidas (pelo nome do cabeçalho) e, se der, só as linhas dos dias pedidos. */
   async function lerAbaEm(P, f, dias) {
     if (!(await P.existe(f.aba))) return { linhas: [], aviso: 'Aba "' + f.aba + '" não existe.' };
@@ -242,7 +270,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     const D = lerDataHora(dia);
     if (!D) throw new Error('Dia inválido: ' + dia);
     if (D.getTime() < INICIO) throw new Error('A base começa em ' + CFG.INICIO + '.');
-    const chave = 'dia:' + dia + ':' + CFG.JANELA_HORAS + 'h:c1:n4'; // n4 (28/12): + Etiquetadora (início) e Goleiro 2D · n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke · n3: texto novo da Aduana + Entrega. Mudar a janela (ou o formato) muda a chave e recalcula tudo
+    const chave = chaveDia(dia); // n4 (28/12): + Etiquetadora (início) e Goleiro 2D · n2 (15/12): + Inventário (bipagem), Para Despachar e Poka Yoke · n3: texto novo da Aduana + Entrega. Mudar a janela (ou o formato) muda a chave e recalcula tudo
     // dia que já saiu da aba Aduana: abre pela FOTO
     if (fotos && (await soNaFoto(dia))) { const f = await fotos.ler(dia); if (f) return f; }
     if (!forcar) { const c = await cache.ler(chave); if (c) return c; }
@@ -347,6 +375,7 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
     const t0 = Date.now();
     const dias = await listarDias(true);
     const feitos = [];
+    vaiMontar(dias.filter((x) => !x.foto).slice(0, CFG.PREPARAR_DIAS).map((x) => x.dia));
     for (const d of dias.filter((x) => !x.foto).slice(0, CFG.PREPARAR_DIAS)) {
       if (feitos.length && Date.now() - t0 > CFG.PREPARAR_TEMPO_MS) break;
       await dadosDoDia(d.dia, true);
@@ -638,7 +667,12 @@ function criarNucleo({ planilha, dadosPlanilha, cache, fotos, regras: codigoRegr
   /** Vários dias de uma vez (pré-carga em segundo plano). Para antes de 40 s; os que faltarem a tela pede de novo. */
   async function variosDias(lista, comExtras) {
     const t0 = Date.now(), out = {}, faltam = [];
-    for (const d of (Array.isArray(lista) ? lista : []).slice(0, 15)) {
+    // só os dias que ainda não estão prontos no cache entram na leitura conjunta
+    const pedidos = (Array.isArray(lista) ? lista : []).slice(0, 15);
+    const semCache = [];
+    for (const d of pedidos) { try { const D = lerDataHora(d); if (D && !(await cache.ler(chaveDia(d)))) semCache.push(d); } catch (e) { semCache.push(d); } }
+    if (semCache.length > 1) vaiMontar(semCache);
+    for (const d of pedidos) {
       if (Date.now() - t0 > 40000) { faltam.push(d); continue; }
       try { out[d] = await diaPronto(d); } catch (e) { out[d] = { erro: e.message }; }
     }

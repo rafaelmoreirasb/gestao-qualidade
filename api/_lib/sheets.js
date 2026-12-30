@@ -37,9 +37,9 @@ function planilhaGoogle({ id, sa }) {
   async function chamar(caminho, opcoes, tentativa = 0) {
     const r = await fetch(API + id + caminho, { ...(opcoes || {}), headers: { Authorization: 'Bearer ' + (await token(credenciais)), 'Content-Type': 'application/json' } });
     const j = await r.json().catch(() => ({}));
-    // Limite do Google (60 leituras por minuto): espera um pouco e tenta de novo (até 2 vezes, sem passar do tempo do Vercel)
-    if (r.status === 429 && tentativa < 2) {
-      await new Promise((ok) => setTimeout(ok, (tentativa + 1) * 10000));
+    // Limite do Google (60 leituras por minuto): espera e tenta de novo (até 3 vezes: 6 s, 12 s, 18 s — cabe no tempo do Vercel)
+    if (r.status === 429 && tentativa < 3) {
+      await new Promise((ok) => setTimeout(ok, (tentativa + 1) * 6000 + Math.random() * 1500));
       return chamar(caminho, opcoes, tentativa + 1);
     }
     if (!r.ok) {
