@@ -44,17 +44,12 @@
     torre: (p, estado) => p.eventos.filter((e) => e.fonte === 'torre' && norm(e.dados['Estado aduana']) === norm(estado)),
     /** Rota da Torre: Gaiola (rota otim,) ou, se vazia, a parte antes do "|" da coluna Rota. */
     rotaTorre: (e) => String(e.dados['Gaiola (rota otim,)'] || String(e.dados['Rota'] || '').split('|')[0]).trim(),
-    /** O registro "Faltante" da Aduana que abriu o caso (o do dia analisado; se não achar, o primeiro). */
-    faltante: (p) => { const f = p.eventos.filter((e) => e.fonte === 'aduana' && norm(e.dados['Estado']) === 'faltante');
-      return f.find((e) => e.quando instanceof Date && dataCurta(e.quando) === p.dia) || f[0] || null; },
-    /** Auditorias de Carrinho feitas ANTES do faltante na Aduana (30/12/2026: as de depois, como as do dia seguinte, não contam). */
-    carrinhoAntes: (p) => { const f = A.faltante(p); return p.eventos.filter((e) => e.fonte === 'carrinho' && (!f || e.quando <= f.quando)); },
-    /** Auditoria de Carrinho: registro "A mais" (o pacote foi achado no carrinho de outra vaga), antes do faltante. */
-    carrinhoAMais: (p) => A.carrinhoAntes(p).find((e) => norm(e.dados['Estado']) === 'a mais') || null,
+    /** Auditoria de Carrinho: registro "A mais" (o pacote foi achado no carrinho de outra vaga), em qualquer vaga. */
+    carrinhoAMais: (p) => p.eventos.find((e) => e.fonte === 'carrinho' && norm(e.dados['Estado']) === 'a mais') || null,
   };
 
-  function dataCurta(d) { return d instanceof Date ? dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear() : ''; }
-  function dois(n) { return String(n).padStart(2, '0'); }
+  const dois = (n) => String(n).padStart(2, '0');
+  const dataCurta = (d) => (d instanceof Date ? dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + '/' + d.getFullYear() : '');
   const horaCurta = (d) => (d instanceof Date ? dois(d.getHours()) + ':' + dois(d.getMinutes()) : '');
 
   const ERRO_AUDITORIA = 'Erro de Conteinerização + Erro de Auditoria de Carrinho';
@@ -104,7 +99,7 @@
     //       → Erro de Conteinerização (a R01 é o mesmo caso visto pela Torre). R03, R06 e R09 foram excluídas em 16/12/2026.
     'R05': (p) => {
       if (!p.temSorting) return false;
-      const car = A.carrinhoAntes(p); // 30/12: só auditoria antes do faltante
+      const car = A.eventosDe(p, 'carrinho');
       if (car.some((e) => !['pendente', 'faltante'].includes(norm(e.dados['Estado'])))) return false; // Correto / A mais no carrinho
       const rf = norm(A.rotaFaltante(p));
       const e = A.eventosDe(p, 'aduana').find((x) => norm(x.dados['Estado']) === 'a mais' &&
@@ -117,14 +112,11 @@
     //       → Erro de Conteinerização. "Próximo" ignora Torre e outros registros da Aduana (mesma conferência). (17/11)
     'R07': (p) => {
       if (!p.temSorting) return false;
-      // 30/12: o "próximo registro" conta também o Para Despachar e o Problem Solving (o bipe de Inventário não conta:
-      // só achou o pacote). Se o próximo for o Para Despachar, vale a R10 (ou a R12), não a R07.
-      const todos = p.eventosTodos || p.eventos;
-      const i = todos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante');
+      const i = p.eventos.findIndex((x) => x.fonte === 'aduana' && norm(x.dados['Estado']) === 'faltante');
       if (i < 0) return false;
-      const prox = todos.slice(i + 1).find((e) => !['torre', 'aduana', 'bipinv', 'inventario', 'pokayoke', 'entrega'].includes(e.fonte));
+      const prox = p.eventos.slice(i + 1).find((e) => e.fonte !== 'torre' && e.fonte !== 'aduana');
       if (!prox || prox.fonte !== 'historico') return false;
-      const car = A.carrinhoAntes(p);
+      const car = A.eventosDe(p, 'carrinho');
       const carTxt = car.length ? [...new Set(car.map((x) => x.dados['Estado']))].join('/') : 'não auditado';
       const hora = prox.quando instanceof Date ? String(prox.quando.getHours()).padStart(2, '0') + ':' + String(prox.quando.getMinutes()).padStart(2, '0') : '';
       return comAuditoria(p, 'Bipado no Histórico' + (hora ? ' às ' + hora : '') + (prox.dados['Processo'] ? ' (' + prox.dados['Processo'] + ')' : '') +

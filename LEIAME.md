@@ -223,8 +223,6 @@ colunas pelo nome do cabeçalho; os nomes da planilha nova são traduzidos para 
   sem etiquetadora, começa no sorting) e as 48 h contam a partir dele — com isso o **Poka Yoke**, que fica entre a etiquetadora e o
   sorting, também aparece. O **Goleiro 2D** entra como bipe (direcionamento · motivo · ciclo · quem bipou · buffer). Nenhuma regra
   olha essas duas abas (nem a R10–R13). Dados de etiquetadora só a partir de 21/12/2026.
-- **Correção R05/R07/R08** (30/12/2026): auditoria de carrinho só conta se for antes do faltante; na R07 o "próximo registro"
-  inclui Para Despachar e Problem Solving (Inventário não conta).
 - **Cobrança** (16/12/2026): R05, R07 e R10 cobram o **líder da ilha** do dia (aba Responsáveis por ilha, letra da rota); R08 cobra o
   líder da ilha **e** quem registrou o pacote "A mais" na Auditoria de Carrinho. Vale para Volumoso e Sorting. Classificação
   manual diferente da regra = ninguém cobrado. Aparece em "Cobrar:" na coluna Resultado, no quadro Quem errou (contagem por tipo
